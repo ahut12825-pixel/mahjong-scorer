@@ -1,0 +1,139 @@
+/* components/qr-modal/qr-modal.wxss */
+.modal-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal-content {
+  width: 85%;
+  max-width: 640rpx;
+  background: #fff;
+  border-radius: 24rpx;
+  padding: 40rpx 30rpx calc(40rpx + env(safe-area-inset-bottom));
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 30rpx;
+}
+
+.modal-title {
+  font-size: 34rpx;
+  font-weight: bold;
+  color: #333;
+}
+
+.close-btn {
+  font-size: 48rpx;
+  color: #999;
+  line-height: 1;
+  padding: 0 10rpx;
+}
+
+/* 房间号 */
+.room-code-section {
+  text-align: center;
+  margin-bottom: 40rpx;
+}
+
+.code-label {
+  font-size: 24rpx;
+  color: #999;
+  display: block;
+  margin-bottom: 10rpx;
+}
+
+.room-code {
+  font-size: 64rpx;
+  font-weight: bold;
+  color: #e53935;
+  letter-spacing: 12rpx;
+  word-break: keep-all;
+  white-space: nowrap;
+}
+
+/* 二维码区域 */
+.qr-section {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 40rpx;
+}
+
+.qr-placeholder {
+  width: 320rpx;
+  height: 320rpx;
+  background: #f5f5f5;
+  border-radius: 16rpx;
+  border: 2rpx dashed #ddd;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16rpx;
+}
+
+.qr-icon {
+  font-size: 80rpx;
+}
+
+.qr-hint {
+  font-size: 24rpx;
+  color: #999;
+}
+
+/* 操作按钮 */
+.action-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+
+.action-buttons button::after {
+  display: none;
+}
+
+.btn-copy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  color: #e53935;
+  border: 2rpx solid #e53935;
+  border-radius: 48rpx;
+  font-size: 30rpx;
+  padding: 20rpx 0;
+  word-break: keep-all;
+  white-space: nowrap;
+}
+
+.btn-copy:active {
+  background: #ffebee;
+}
+
+.btn-share {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #e53935;
+  color: #fff;
+  border: none;
+  border-radius: 48rpx;
+  font-size: 30rpx;
+  padding: 20rpx 0;
+  word-break: keep-all;
+  white-space: nowrap;
+}
+
+.btn-share:active {
+  background: #c62828;
+}

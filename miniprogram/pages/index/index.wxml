@@ -1,0 +1,185 @@
+<!--pages/index/index.wxml - 首页重构-->
+<view class="page-index">
+
+  <!-- 红色主题头部 -->
+  <view class="hero-section" style="padding-top: {{statusBarHeight + 44}}px;">
+    <!-- 网格背景 -->
+    <view class="grid-bg"></view>
+
+    <!-- 时间显示区 -->
+    <view class="time-display">
+      <text class="time-clock">{{currentTime}}</text>
+      <text class="time-seconds">{{currentSeconds}}</text>
+    </view>
+
+    <!-- 日期和问候 -->
+    <view class="date-greeting">
+      <text class="date-text">{{currentDate}}</text>
+      <text class="greeting-text">{{greeting}}</text>
+    </view>
+
+    <!-- 品牌标识 -->
+    <view class="brand-area">
+      <view class="brand-badge">
+        <text class="badge-icon">分</text>
+      </view>
+      <text class="brand-name">打牌计分GO</text>
+      <text class="brand-desc">亲朋好友面对面打牌的计分工具</text>
+    </view>
+  </view>
+
+  <!-- 继续打牌入口（有活跃房间时显示） -->
+  <view class="resume-section" wx:if="{{activeRooms.length > 0}}">
+    <!-- 单个活跃房间：直接显示进入卡片 -->
+    <view class="resume-card" wx:if="{{activeRooms.length === 1}}" bindtap="onResumeSingleRoom">
+      <view class="resume-card-header">
+        <view class="resume-badge">
+          <text class="resume-badge-icon">🎮</text>
+        </view>
+        <view class="resume-info">
+          <text class="resume-title">牌局进行中</text>
+          <text class="resume-subtitle">房间 {{activeRooms[0].roomCode}} · {{activeRooms[0].memberCount}}人 · {{activeRooms[0].relativeTime}}</text>
+        </view>
+      </view>
+      <view class="resume-btn">
+        <text>继续打牌</text>
+      </view>
+    </view>
+
+    <!-- 多个活跃房间：显示选择入口 -->
+    <view class="resume-card multi" wx:if="{{activeRooms.length > 1}}" bindtap="onShowRoomPickerFromResume">
+      <view class="resume-card-header">
+        <view class="resume-badge">
+          <text class="resume-badge-icon">🎮</text>
+        </view>
+        <view class="resume-info">
+          <text class="resume-title">你有 {{activeRooms.length}} 个牌局进行中</text>
+          <text class="resume-subtitle">选择房间继续，或新开一局</text>
+        </view>
+      </view>
+      <view class="resume-btn">
+        <text>选择房间</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 功能提示区 -->
+  <view class="tip-section">
+    <view class="tip-box">
+      <text class="tip-icon">💡</text>
+      <text class="tip-text">支持多人记账、实时同步、战绩统计，让每一局都清清楚楚</text>
+    </view>
+    <view class="disclaimer-box">
+      <text class="disclaimer-text">本工具仅供娱乐记账使用，不涉及任何真实资金往来</text>
+    </view>
+  </view>
+
+  <!-- 主操作按钮 -->
+  <view class="action-section">
+    <button class="btn-create" bindtap="onCreateRoom">
+      <text class="btn-icon">🎮</text>
+      <text class="btn-text">创建房间</text>
+    </button>
+    <button class="btn-join" bindtap="onScanCode">
+      <text class="btn-icon">📱</text>
+      <text class="btn-text">加入房间</text>
+    </button>
+  </view>
+
+  <!-- 用户统计卡片 -->
+  <view class="stats-card">
+    <view class="stats-header">
+      <image class="stats-avatar" src="{{avatarUrl || '/images/default-avatar.png'}}" mode="aspectFill"/>
+      <view class="stats-info">
+        <text class="stats-name">{{nickname || '微信用户'}}</text>
+        <view class="stats-record" bindtap="goHistory">
+          <text class="record-win">赢{{wins}}</text>
+          <text class="record-sep">/</text>
+          <text class="record-loss">输{{losses}}</text>
+          <text class="record-sep">/</text>
+          <text class="record-rate">胜率{{winRate}}%</text>
+        </view>
+      </view>
+      <view class="stats-score">
+        <text class="score-value">{{totalScore > 0 ? '+' : ''}}{{totalScore}}</text>
+        <text class="score-label">总积分</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 战绩历史 -->
+  <view class="history-section" wx:if="{{historyList.length > 0}}">
+    <view class="section-header">
+      <text class="section-title">战绩记录</text>
+    </view>
+    <block wx:for="{{historyList}}" wx:key="year">
+      <view class="year-header">
+        <view class="year-dot"></view>
+        <text class="year-text">{{item.year}}</text>
+      </view>
+      <view class="history-item" wx:for="{{item.games}}" wx:for-item="game" wx:key="id">
+        <view class="history-top">
+          <view class="history-dot"></view>
+          <text class="history-time">{{game.timeStr}}</text>
+          <text class="history-room">房:{{game.roomCode}}</text>
+          <view class="history-tag {{game.totalScore >= 0 ? 'tag-win' : 'tag-loss'}}">
+            <text>{{game.totalScore >= 0 ? '赢' : '输'}}</text>
+          </view>
+          <text class="history-score {{game.totalScore >= 0 ? 'score-pos' : 'score-neg'}}">
+            {{game.totalScore > 0 ? '+' : ''}}{{game.totalScore}}
+          </text>
+        </view>
+        <view class="history-players" wx:if="{{game.players.length > 0}}">
+          <text wx:for="{{game.players}}" wx:for-item="p" wx:key="name" class="player-tag">
+            {{p.name}}({{p.score}})
+          </text>
+        </view>
+      </view>
+    </block>
+    <view class="history-end" wx:if="{{historyLoaded}}">
+      <text>— 已加载全部记录 —</text>
+    </view>
+  </view>
+
+  <!-- 底部版本信息 -->
+  <view class="footer">
+    <text class="footer-text">打牌计分GO v1.0.0</text>
+  </view>
+
+  <!-- 房间选择器弹窗 -->
+  <view class="mask" wx:if="{{showRoomPicker}}" bindtap="onCloseRoomPicker">
+    <view class="room-picker" catchtap="">
+      <view class="picker-title">选择房间</view>
+      <view class="picker-hint">你有多个进行中的房间</view>
+      <scroll-view scroll-y class="picker-list">
+        <view
+          class="picker-item"
+          wx:for="{{pickerRooms}}"
+          wx:key="roomId"
+          bindtap="onPickerRoomTap"
+          data-room-id="{{item.roomId}}"
+          data-room-code="{{item.roomCode}}"
+        >
+          <view class="picker-item-left">
+            <text class="picker-room-code">{{item.roomCode}}</text>
+            <text class="picker-room-info">{{item.memberCount}}人 · {{item.relativeTime}}</text>
+          </view>
+          <view class="picker-item-right">
+            <text class="picker-enter">进入</text>
+          </view>
+        </view>
+      </scroll-view>
+      <view class="picker-new" bindtap="onPickerNewSession">
+        <text>新开一局</text>
+      </view>
+      <view class="picker-cancel" bindtap="onCloseRoomPicker">
+        <text>取消</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 加载状态 -->
+  <view class="loading-mask" wx:if="{{loading}}">
+    <text>加载中...</text>
+  </view>
+</view>

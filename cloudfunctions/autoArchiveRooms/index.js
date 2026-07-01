@@ -1,0 +1,111 @@
+// 云函数：autoArchiveRooms - 定时自动归档超时房间
+// 触发方式：config.json 中的定时触发器（每小时执行一次）
+const cloud = require('wx-server-sdk')
+cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
+const db = cloud.database()
+const _ = db.command
+
+// 自动归档超时时间：8 小时
+const AUTO_ARCHIVE_MS = 8 * 60 * 60 * 1000
+
+// 单次批量处理上限，防止云函数超时
+const BATCH_LIMIT = 100
+
+exports.main = async (event, context) => {
+  // 定时触发器不携带 OPENID，此函数仅由定时器调用
+  const now = Date.now()
+  const threshold = new Date(now - AUTO_ARCHIVE_MS)
+
+  let totalArchived = 0
+  let hasMore = true
+
+  try {
+    while (hasMore) {
+      // 查询超时且仍为 active 的房间
+      const res = await db.collection('rooms')
+        .where({
+          status: 'active',
+          updatedAt: _.lt(threshold)
+        })
+        .limit(BATCH_LIMIT)
+        .get()
+
+      const rooms = res.data
+      if (rooms.length === 0) {
+        hasMore = false
+        break
+      }
+
+      // 逐条归档 + 写审计日志
+      const tasks = rooms.map(async (room) => {
+        // 二次校验：防止定时器和 getUserStats 懒归档并发冲突
+        // 用事务级别的 doc().get() 取最新状态
+        let latest
+        try {
+          latest = await db.collection('rooms').doc(room._id).get()
+        } catch (e) {
+          // 房间被删除或其他异常，跳过
+          return
+        }
+
+        if (latest.data.status !== 'active') {
+          // 已被 getUserStats 懒归档或手动结束，跳过
+          return
+        }
+
+        // 归档
+        await db.collection('rooms').doc(room._id).update({
+          data: {
+            status: 'archived',
+            archivedAt: db.serverDate(),
+            archivedReason: 'auto_timeout',
+            updatedAt: db.serverDate()
+          }
+        })
+
+        // 写归档审计日志
+        const time = new Date()
+        const timeStr = `${String(time.getMonth() + 1).padStart(2, '0')}-${String(time.getDate()).padStart(2, '0')} ${String(time.getHours()).padStart(2, '0')}:${String(time.getMinutes()).padStart(2, '0')}`
+
+        await db.collection('scoreLogs').add({
+          data: {
+            roomId: room._id,
+            type: 'close',
+            fromUser: {
+              userId: 'system',
+              nickname: '系统'
+            },
+            toUser: { userId: '', nickname: '' },
+            score: 0,
+            timeStr: `[自动结束] ${timeStr}`,
+            createdAt: db.serverDate()
+          }
+        })
+
+        totalArchived++
+      })
+
+      await Promise.all(tasks)
+
+      // 本批不足 BATCH_LIMIT 条，说明已无更多
+      if (rooms.length < BATCH_LIMIT) {
+        hasMore = false
+      }
+    }
+
+    return {
+      code: 0,
+      data: {
+        archived: totalArchived,
+        threshold: threshold.toISOString(),
+        executedAt: new Date(now).toISOString()
+      }
+    }
+  } catch (err) {
+    return {
+      code: 500,
+      message: `归档执行异常: ${err.message}`,
+      data: { archived: totalArchived }
+    }
+  }
+}

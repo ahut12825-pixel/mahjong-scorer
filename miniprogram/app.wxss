@@ -1,0 +1,191 @@
+/* app.wxss - 全局样式 */
+page {
+  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif;
+  background-color: #f5f5f5;
+  color: #333;
+  font-size: 28rpx;
+  line-height: 1.5;
+  min-height: 100vh;
+  -webkit-text-size-adjust: 100%;
+  word-break: break-all;
+}
+
+/* 全局盒模型 */
+view, text, image, scroll-view, swiper {
+  box-sizing: border-box;
+}
+
+/* 重置微信 button 默认样式 */
+button {
+  padding: 0;
+  margin: 0;
+  line-height: normal;
+}
+
+button::after {
+  display: none;
+}
+
+/* 通用样式 */
+.container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 30rpx;
+  box-sizing: border-box;
+}
+
+.btn-primary {
+  width: 100%;
+  height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #ff8c00;
+  color: #fff;
+  border-radius: 44rpx;
+  font-size: 32rpx;
+  font-weight: 500;
+}
+
+.btn-outline {
+  width: 100%;
+  height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #fff;
+  color: #ff8c00;
+  border: 2rpx solid #ff8c00;
+  border-radius: 44rpx;
+  font-size: 32rpx;
+  font-weight: 500;
+}
+
+.btn-secondary {
+  height: 72rpx;
+  line-height: 72rpx;
+  text-align: center;
+  background-color: #f5f5f5;
+  color: #666;
+  border-radius: 36rpx;
+  font-size: 28rpx;
+  padding: 0 40rpx;
+}
+
+/* 合规横幅 */
+.compliance-banner {
+  width: 100%;
+  padding: 16rpx 24rpx;
+  background-color: #fff8e1;
+  color: #f57c00;
+  font-size: 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+}
+
+.compliance-banner .close-btn {
+  color: #f44336;
+  font-size: 32rpx;
+  padding: 0 8rpx;
+}
+
+/* ========== 公共组件样式 ========== */
+
+/* 卡片 */
+.card {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 24rpx;
+  margin: 0 24rpx 24rpx;
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.06);
+}
+
+.card-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 16rpx;
+}
+
+/* 加载遮罩 */
+.loading-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.85);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 999;
+}
+
+.loading-mask .loading-text {
+  margin-top: 16rpx;
+  font-size: 26rpx;
+  color: #999;
+}
+
+/* 遮罩层（弹窗用） */
+.mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 100;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+/* 标签/徽章 */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 4rpx 16rpx;
+  border-radius: 20rpx;
+  font-size: 22rpx;
+  font-weight: 500;
+}
+
+.tag-primary {
+  background: rgba(229, 57, 53, 0.1);
+  color: #e53935;
+}
+
+.tag-success {
+  background: rgba(76, 175, 80, 0.1);
+  color: #4caf50;
+}
+
+.tag-warning {
+  background: rgba(255, 152, 0, 0.1);
+  color: #ff9800;
+}
+
+/* 空状态 */
+.empty-state {
+  text-align: center;
+  padding: 60rpx 24rpx;
+  font-size: 26rpx;
+  color: #999;
+}
+
+/* 分割线 */
+.divider {
+  height: 1rpx;
+  background: #f0f0f0;
+  margin: 20rpx 0;
+}
+
+/* 底部安全区 */
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}

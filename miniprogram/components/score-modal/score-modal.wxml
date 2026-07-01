@@ -1,0 +1,58 @@
+<!-- components/score-modal/score-modal.wxml -->
+<view class="modal-mask" wx:if="{{visible}}" bindtap="onClose">
+  <view class="modal-content" catchtap="preventBubble">
+    <!-- 标题：来源 → 目标 -->
+    <view class="modal-header">
+      <view class="user-info">
+        <text class="user-label from-label">{{fromUser.nickname || '我'}}</text>
+        <text class="arrow">→</text>
+        <text class="user-label to-label">{{target.nickname || '对方'}}</text>
+      </view>
+      <view class="close-btn" bindtap="onClose">×</view>
+    </view>
+
+    <!-- 输入显示 -->
+    <view class="input-display">
+      <text class="input-value {{inputValue === '' ? 'placeholder' : ''}}">
+        {{inputValue || '请输入分数'}}
+      </text>
+    </view>
+
+    <!-- 快捷分数（动态，跟随地方玩法模板） -->
+    <view class="quick-scores">
+      <view class="quick-item" wx:for="{{quickScores}}" wx:key="*this"
+        bindtap="onQuickScore" data-value="{{item}}">
+        <text>+{{item}}</text>
+      </view>
+    </view>
+
+    <!-- 数字键盘 -->
+    <view class="keyboard">
+      <view class="kb-row">
+        <view class="kb-key" bindtap="onKeyTap" data-key="7">7</view>
+        <view class="kb-key" bindtap="onKeyTap" data-key="8">8</view>
+        <view class="kb-key" bindtap="onKeyTap" data-key="9">9</view>
+      </view>
+      <view class="kb-row">
+        <view class="kb-key" bindtap="onKeyTap" data-key="4">4</view>
+        <view class="kb-key" bindtap="onKeyTap" data-key="5">5</view>
+        <view class="kb-key" bindtap="onKeyTap" data-key="6">6</view>
+      </view>
+      <view class="kb-row">
+        <view class="kb-key" bindtap="onKeyTap" data-key="1">1</view>
+        <view class="kb-key" bindtap="onKeyTap" data-key="2">2</view>
+        <view class="kb-key" bindtap="onKeyTap" data-key="3">3</view>
+      </view>
+      <view class="kb-row">
+        <view class="kb-key kb-special kb-empty"></view>
+        <view class="kb-key" bindtap="onKeyTap" data-key="0">0</view>
+        <view class="kb-key kb-special" bindtap="onKeyTap" data-key="delete">⌫</view>
+      </view>
+    </view>
+
+    <!-- 确认按钮 -->
+    <view class="submit-btn {{submitting ? 'disabled' : ''}}" bindtap="onSubmit">
+      <text>{{submitting ? '提交中...' : '确认'}}</text>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,170 @@
+/* components/score-modal/score-modal.wxss */
+.modal-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: flex-end;
+  z-index: 1000;
+}
+
+.modal-content {
+  width: 100%;
+  background: #fff;
+  border-radius: 24rpx 24rpx 0 0;
+  padding: 30rpx 30rpx calc(30rpx + env(safe-area-inset-bottom));
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 30rpx;
+}
+
+.user-info {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.user-label {
+  font-size: 32rpx;
+  font-weight: bold;
+}
+
+.from-label {
+  color: #666;
+}
+
+.to-label {
+  color: #333;
+}
+
+.arrow {
+  font-size: 28rpx;
+  color: #bbb;
+}
+
+.close-btn {
+  font-size: 48rpx;
+  color: #999;
+  padding: 0 10rpx;
+  line-height: 1;
+}
+
+.input-display {
+  text-align: center;
+  padding: 30rpx 0;
+  border-bottom: 2rpx solid #eee;
+  margin-bottom: 30rpx;
+}
+
+.input-value {
+  font-size: 72rpx;
+  font-weight: bold;
+  color: #333;
+}
+
+.input-value.placeholder {
+  color: #ccc;
+  font-size: 36rpx;
+  font-weight: normal;
+}
+
+/* 快捷分数 */
+.quick-scores {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 16rpx;
+  margin-bottom: 30rpx;
+}
+
+.quick-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12rpx 28rpx;
+  background: #ffebee;
+  border-radius: 24rpx;
+  border: 1rpx solid #ffcdd2;
+  word-break: keep-all;
+  white-space: nowrap;
+}
+
+.quick-item:active {
+  background: #ffcdd2;
+}
+
+.quick-item text {
+  font-size: 28rpx;
+  color: #e53935;
+  font-weight: bold;
+}
+
+/* 数字键盘 */
+.keyboard {
+  margin-bottom: 30rpx;
+}
+
+.kb-row {
+  display: flex;
+  gap: 16rpx;
+  margin-bottom: 16rpx;
+}
+
+.kb-key {
+  flex: 1;
+  min-height: 88rpx;
+  height: 96rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f5f5f5;
+  border-radius: 12rpx;
+  font-size: 40rpx;
+  color: #333;
+  font-weight: 500;
+}
+
+.kb-key:active {
+  background: #e0e0e0;
+}
+
+.kb-special {
+  background: #eee;
+  color: #666;
+  font-size: 36rpx;
+}
+
+.kb-empty {
+  background: transparent;
+  pointer-events: none;
+}
+
+/* 确认按钮 */
+.submit-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #e53935;
+  color: #fff;
+  padding: 28rpx 0;
+  border-radius: 48rpx;
+  font-size: 34rpx;
+  font-weight: bold;
+  word-break: keep-all;
+  white-space: nowrap;
+}
+
+.submit-btn:active {
+  background: #c62828;
+}
+
+.submit-btn.disabled {
+  background: #ccc;
+}

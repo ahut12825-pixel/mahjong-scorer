@@ -1,0 +1,34 @@
+<!-- components/qr-modal/qr-modal.wxml -->
+<view class="modal-mask" wx:if="{{visible}}" bindtap="onClose">
+  <view class="modal-content" catchtap="preventBubble">
+    <!-- 标题 -->
+    <view class="modal-header">
+      <text class="modal-title">邀请好友加入</text>
+      <view class="close-btn" bindtap="onClose">×</view>
+    </view>
+
+    <!-- 房间号展示 -->
+    <view class="room-code-section">
+      <text class="code-label">房间号</text>
+      <text class="room-code">{{roomCode}}</text>
+    </view>
+
+    <!-- 二维码区域 -->
+    <view class="qr-section">
+      <view class="qr-placeholder">
+        <text class="qr-icon">📱</text>
+        <text class="qr-hint">让好友扫码加入房间</text>
+      </view>
+    </view>
+
+    <!-- 操作按钮 -->
+    <view class="action-buttons">
+      <button class="btn-copy" bindtap="onCopyCode">
+        复制房间号
+      </button>
+      <button class="btn-share" open-type="share">
+        转发给好友
+      </button>
+    </view>
+  </view>
+</view>

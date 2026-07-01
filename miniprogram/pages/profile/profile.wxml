@@ -1,0 +1,259 @@
+<!-- pages/profile/profile.wxml - 我的页面 -->
+<view class="page-profile">
+
+  <!-- 加载状态 -->
+  <view class="loading-mask" wx:if="{{loading}}">
+    <text>加载中...</text>
+  </view>
+
+  <!-- 用户信息卡片 -->
+  <view class="card user-card">
+    <view class="user-row">
+      <!-- 头像区 -->
+      <view class="avatar-col">
+        <button class="avatar-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
+          <image
+            class="user-avatar"
+            src="{{tempAvatarPath || userInfo.avatarUrl || '/images/default-avatar.png'}}"
+            mode="aspectFill"
+          />
+        </button>
+        <text class="avatar-change">更换</text>
+      </view>
+
+      <!-- 昵称+排名 -->
+      <view class="info-col">
+        <view class="name-line">
+          <text class="user-name">{{userInfo.nickname || '微信用户'}}</text>
+        </view>
+        <view class="rank-line" wx:if="{{stats.globalRank}}">
+          <text class="rank-tag">我的位置 #{{stats.globalRank}} ></text>
+        </view>
+      </view>
+
+      <!-- 改按钮 -->
+      <view class="edit-col">
+        <view class="edit-btn" bindtap="onEditNickname">改</view>
+      </view>
+    </view>
+
+    <!-- 头像变更提示 + 保存 -->
+    <view class="avatar-save-bar" wx:if="{{avatarChanged}}">
+      <text class="avatar-save-text">头像已更换</text>
+      <button class="avatar-save-btn" bindtap="onSaveAvatar" disabled="{{saving}}">
+        {{saving ? '保存中...' : '保存头像'}}
+      </button>
+    </view>
+  </view>
+
+  <!-- 统计卡片 -->
+  <view class="card stats-card">
+    <view class="stats-row">
+      <view class="stat-col">
+        <text class="stat-num num-red">{{stats.totalScore > 0 ? '+' : ''}}{{stats.totalScore || 0}}</text>
+        <text class="stat-lbl">总积分</text>
+      </view>
+      <view class="stat-col">
+        <text class="stat-num num-green">{{stats.wins || 0}}</text>
+        <text class="stat-lbl">胜</text>
+      </view>
+      <view class="stat-col">
+        <text class="stat-num num-green">{{stats.losses || 0}}</text>
+        <text class="stat-lbl">负</text>
+      </view>
+      <view class="stat-col">
+        <text class="stat-num num-black">{{stats.ties || 0}}</text>
+        <text class="stat-lbl">平</text>
+      </view>
+      <view class="stat-col">
+        <text class="stat-num num-red">{{parseInt(stats.winRate) || 0}}%</text>
+        <text class="stat-lbl">胜率</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 成就徽章 -->
+  <view class="card badge-card" wx:if="{{badges.length > 0}}">
+    <scroll-view class="badge-scroll" scroll-x="true" enhanced="true" show-scrollbar="false">
+      <view class="badge-row">
+        <view
+          class="badge-item {{item.unlocked ? 'badge-unlocked' : 'badge-locked'}}"
+          wx:for="{{badges}}"
+          wx:key="id"
+          bindtap="onBadgeTap"
+          data-badge="{{item}}"
+        >
+          <text class="badge-icon">{{item.icon}}</text>
+          <text class="badge-name">{{item.name}}</text>
+          <text class="badge-lock" wx:if="{{!item.unlocked}}">🔒</text>
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <!-- 工具箱 -->
+  <view class="card toolbox-card">
+    <view class="toolbox-title">工具箱</view>
+
+    <!-- 地方玩法 -->
+    <view class="toolbox-item" bindtap="onToggleRules">
+      <view class="toolbox-left">
+        <text class="toolbox-icon">🎴</text>
+        <text class="toolbox-label">地方玩法</text>
+      </view>
+      <view class="toolbox-right">
+        <text class="toolbox-value" wx:if="{{selectedRuleName}}">{{selectedRuleName}}</text>
+        <text class="toolbox-arrow">{{rulesShow ? '▴' : '▾'}}</text>
+      </view>
+    </view>
+
+    <!-- 规则模板列表 -->
+    <view class="rules-list" wx:if="{{rulesShow}}">
+      <view
+        class="rule-item {{item._id === selectedRuleId ? 'rule-selected' : ''}}"
+        wx:for="{{ruleTemplates}}"
+        wx:key="_id"
+        bindtap="onShowRuleDetail"
+        data-rule="{{item}}"
+      >
+        <view class="rule-text">
+          <text class="rule-name">{{item.name}}</text>
+          <text class="rule-desc">{{item.description}}</text>
+        </view>
+        <text class="rule-check" wx:if="{{item._id === selectedRuleId}}">✓</text>
+        <text class="rule-arrow">›</text>
+      </view>
+    </view>
+
+    <view class="toolbox-divider"></view>
+
+    <!-- 附近棋牌室 -->
+    <view class="toolbox-item" bindtap="onToggleNearby">
+      <view class="toolbox-left">
+        <text class="toolbox-icon">📍</text>
+        <text class="toolbox-label">附近棋牌室</text>
+      </view>
+      <view class="toolbox-right">
+        <text class="toolbox-value" wx:if="{{nearbyLoaded}}">{{nearbyPlaces.length}}家</text>
+        <text class="toolbox-value" wx:if="{{nearbyLoading}}">搜索中...</text>
+        <text class="toolbox-arrow" wx:if="{{!nearbyLoading}}">{{nearbyShow ? '▴' : '▾'}}</text>
+      </view>
+    </view>
+
+    <!-- 附近棋牌室列表 -->
+    <view class="nearby-list" wx:if="{{nearbyLoaded && nearbyShow}}">
+      <view wx:if="{{nearbyPlaces.length === 0}}" class="nearby-empty">
+        <text>附近暂未找到棋牌室</text>
+      </view>
+      <view
+        class="nearby-item"
+        wx:for="{{nearbyPlaces}}"
+        wx:key="id"
+      >
+        <view class="nearby-info">
+          <text class="nearby-name">{{item.name}}</text>
+          <text class="nearby-addr">{{item.address}}</text>
+          <view class="nearby-meta">
+            <text class="nearby-dist">{{item.distance}}m</text>
+            <text class="nearby-rating" wx:if="{{item.rating}}">★ {{item.rating}}</text>
+            <text class="nearby-phone" wx:if="{{item.phone}}" bindtap="onCallPlace" data-phone="{{item.phone}}">☎ 拨打</text>
+          </view>
+        </view>
+        <view class="nearby-nav" bindtap="onNavToPlace" data-lat="{{item.latitude}}" data-lng="{{item.longitude}}" data-name="{{item.name}}" data-addr="{{item.address}}">
+          <text>导航</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 底部 -->
+  <view class="footer">
+    <button class="footer-share-btn" open-type="share">分享战绩给好友</button>
+    <text class="footer-text">V1.0.0</text>
+  </view>
+
+  <!-- 玩法详情弹窗 -->
+  <view class="rule-detail-modal" wx:if="{{showRuleDetail}}" catchtouchmove="preventBubble">
+    <view class="modal-mask" bindtap="onCloseRuleDetail"></view>
+    <view class="rule-detail-body">
+      <!-- 头部 -->
+      <view class="rule-detail-header">
+        <view class="rule-detail-title-row">
+          <text class="rule-detail-icon">🀄</text>
+          <text class="rule-detail-name">{{detailRule.name}}</text>
+        </view>
+        <text class="rule-detail-desc">{{detailRule.description}}</text>
+        <view class="rule-detail-close" bindtap="onCloseRuleDetail">×</view>
+      </view>
+
+      <!-- 规则内容 -->
+      <scroll-view class="rule-detail-scroll" scroll-y enhanced show-scrollbar="{{false}}">
+        <view class="rule-detail-sections">
+          <!-- 有详细规则时展示 -->
+          <block wx:if="{{detailRule.rules && detailRule.rules.length > 0}}">
+            <view class="rule-section" wx:for="{{detailRule.rules}}" wx:key="title">
+              <view class="rule-section-title">{{item.title}}</view>
+              <view class="rule-section-subtitle" wx:if="{{item.subtitle}}">{{item.subtitle}}</view>
+              <view class="rule-section-items">
+                <view class="rule-section-item" wx:for="{{item.items}}" wx:for-item="ruleItem" wx:key="*this">
+                  <text class="rule-item-dot">·</text>
+                  <view class="rule-item-content">
+                    <text class="rule-item-text">{{ruleItem.text || ruleItem}}</text>
+                    <image wx:if="{{ruleItem.img}}" class="rule-tile-img" src="{{ruleItem.img}}" mode="widthFix" lazy-load />
+                  </view>
+                </view>
+              </view>
+            </view>
+          </block>
+
+          <!-- 无详细规则时显示简介 -->
+          <view class="rule-section" wx:if="{{!detailRule.rules || detailRule.rules.length === 0}}">
+            <view class="rule-section-title">玩法说明</view>
+            <view class="rule-section-items">
+              <view class="rule-section-item">
+                <text class="rule-item-dot">·</text>
+                <text class="rule-item-text">{{detailRule.description || '暂无详细说明'}}</text>
+              </view>
+            </view>
+          </view>
+
+          <!-- 快捷分数提示 -->
+          <view class="rule-section">
+            <view class="rule-section-title">快捷记分</view>
+            <view class="rule-quick-scores">
+              <text class="rule-quick-tag" wx:for="{{detailRule.quickScores}}" wx:for-item="qs" wx:key="*this">+{{qs}}</text>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+
+      <!-- 底部按钮 -->
+      <view class="rule-detail-footer">
+        <view class="rule-detail-confirm-btn {{detailRule._id === selectedRuleId ? 'btn-selected' : ''}}" bindtap="onConfirmRule">
+          <text>{{detailRule._id === selectedRuleId ? '当前已选' : '选择此玩法'}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 昵称编辑弹窗 -->
+  <view class="nickname-modal" wx:if="{{showNicknameModal}}" catchtouchmove="preventBubble">
+    <view class="modal-mask" bindtap="onCloseNicknameModal"></view>
+    <view class="modal-body">
+      <text class="modal-title">修改昵称</text>
+      <input
+        class="modal-input"
+        type="nickname"
+        value="{{editNickname}}"
+        placeholder="请输入昵称"
+        bindinput="onNicknameInput"
+        focus="{{nicknameFocus}}"
+        maxlength="12"
+      />
+      <view class="modal-actions">
+        <button class="modal-btn modal-cancel" bindtap="onCloseNicknameModal">取消</button>
+        <button class="modal-btn modal-confirm" bindtap="onConfirmNickname">确定</button>
+      </view>
+    </view>
+  </view>
+</view>

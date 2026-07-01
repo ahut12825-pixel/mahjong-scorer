@@ -1,0 +1,7 @@
+{
+  "usingComponents": {
+    "score-modal": "/components/score-modal/score-modal",
+    "qr-modal": "/components/qr-modal/qr-modal"
+  },
+  "navigationStyle": "custom"
+}

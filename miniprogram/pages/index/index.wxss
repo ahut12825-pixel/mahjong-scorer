@@ -1,0 +1,783 @@
+/* pages/index/index.wxss - 首页重构样式 */
+
+.page-index {
+  min-height: 100vh;
+  background: #f5f5f5;
+  padding-bottom: calc(40rpx + env(safe-area-inset-bottom));
+  overflow-x: hidden;
+}
+
+/* ===== 红色主题头部 ===== */
+.hero-section {
+  position: relative;
+  background: linear-gradient(135deg, #e53935 0%, #c62828 100%);
+  padding: 40rpx 40rpx 50rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+}
+
+/* 网格背景 */
+.grid-bg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.08) 1px, transparent 1px);
+  background-size: 40rpx 40rpx;
+  pointer-events: none;
+}
+
+/* 时间显示区 */
+.time-display {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  margin-bottom: 16rpx;
+  position: relative;
+  z-index: 1;
+}
+
+.time-clock {
+  font-size: 100rpx;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: 4rpx;
+  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+}
+
+.time-seconds {
+  font-size: 44rpx;
+  font-weight: 500;
+  color: rgba(255,255,255,0.7);
+  margin-left: 12rpx;
+  min-width: 60rpx;
+}
+
+/* 日期和问候 */
+.date-greeting {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8rpx;
+  margin-bottom: 40rpx;
+  position: relative;
+  z-index: 1;
+}
+
+.date-text {
+  font-size: 26rpx;
+  color: rgba(255,255,255,0.8);
+}
+
+.greeting-text {
+  font-size: 32rpx;
+  color: #fff;
+  font-weight: 500;
+}
+
+/* 品牌标识 */
+.brand-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  z-index: 1;
+}
+
+.brand-badge {
+  width: 80rpx;
+  height: 80rpx;
+  background: rgba(255,255,255,0.2);
+  border-radius: 20rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 16rpx;
+  border: 2rpx solid rgba(255,255,255,0.3);
+}
+
+.badge-icon {
+  font-size: 40rpx;
+  color: #fff;
+  font-weight: bold;
+}
+
+.brand-name {
+  font-size: 36rpx;
+  font-weight: bold;
+  color: #fff;
+  margin-bottom: 8rpx;
+}
+
+.brand-desc {
+  font-size: 24rpx;
+  color: rgba(255,255,255,0.7);
+}
+
+/* ===== 继续打牌入口 ===== */
+.resume-section {
+  margin: 16rpx 30rpx 0;
+}
+
+.resume-card {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 20rpx 24rpx;
+  box-shadow: 0 4rpx 16rpx rgba(76, 175, 80, 0.12);
+  border: 2rpx solid #c8e6c9;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.resume-card:active {
+  background: #f1f8e9;
+}
+
+.resume-card.multi {
+  border-color: #bbdefb;
+  box-shadow: 0 8rpx 32rpx rgba(33, 150, 243, 0.12);
+}
+
+.resume-card.multi:active {
+  background: #e3f2fd;
+}
+
+.resume-card-header {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  flex: 1;
+  min-width: 0;
+}
+
+.resume-badge {
+  width: 56rpx;
+  height: 56rpx;
+  background: #e8f5e9;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.multi .resume-badge {
+  background: #e3f2fd;
+}
+
+.resume-badge-icon {
+  font-size: 28rpx;
+}
+
+.resume-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  min-width: 0;
+  flex: 1;
+}
+
+.resume-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #2e7d32;
+}
+
+.multi .resume-title {
+  color: #1565c0;
+}
+
+.resume-subtitle {
+  font-size: 22rpx;
+  color: #888;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resume-btn {
+  background: #4caf50;
+  padding: 12rpx 24rpx;
+  border-radius: 30rpx;
+  flex-shrink: 0;
+  box-shadow: 0 4rpx 12rpx rgba(76, 175, 80, 0.3);
+}
+
+.resume-btn text {
+  font-size: 24rpx;
+  color: #fff;
+  font-weight: 600;
+  word-break: keep-all;
+  white-space: nowrap;
+}
+
+.multi .resume-btn {
+  background: #2196f3;
+  box-shadow: 0 4rpx 12rpx rgba(33, 150, 243, 0.3);
+}
+
+/* ===== 功能提示区 ===== */
+.tip-section {
+  margin: 16rpx 30rpx 0;
+}
+
+.tip-box {
+  background: #fff8e1;
+  border-radius: 12rpx;
+  padding: 14rpx 18rpx;
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  margin-bottom: 10rpx;
+}
+
+.tip-icon {
+  font-size: 24rpx;
+  flex-shrink: 0;
+}
+
+.tip-text {
+  font-size: 22rpx;
+  color: #5d4037;
+  line-height: 1.4;
+}
+
+.disclaimer-box {
+  background: #fff;
+  border-radius: 10rpx;
+  padding: 12rpx 18rpx;
+  border: 1rpx solid #e0e0e0;
+}
+
+.disclaimer-text {
+  font-size: 22rpx;
+  color: #999;
+  line-height: 1.4;
+}
+
+/* ===== 主操作按钮 ===== */
+.action-section {
+  display: flex;
+  gap: 24rpx;
+  padding: 0 30rpx;
+  margin: 20rpx 0;
+}
+
+.action-section button::after {
+  display: none;
+}
+
+.btn-create, .btn-join {
+  flex: 1;
+  height: 100rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 20rpx;
+  padding: 0;
+  margin: 0;
+  line-height: normal;
+  gap: 8rpx;
+}
+
+.btn-create {
+  background: linear-gradient(135deg, #e53935 0%, #c62828 100%);
+  box-shadow: 0 8rpx 24rpx rgba(229,57,53,0.3);
+}
+
+.btn-join {
+  background: #fff;
+  border: 2rpx solid #e0e0e0;
+  box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.06);
+}
+
+.btn-create .btn-icon {
+  font-size: 36rpx;
+}
+
+.btn-join .btn-icon {
+  font-size: 36rpx;
+}
+
+.btn-create .btn-text {
+  font-size: 28rpx;
+  font-weight: 500;
+  color: #fff;
+  word-break: keep-all;
+}
+
+.btn-join .btn-text {
+  font-size: 28rpx;
+  font-weight: 500;
+  color: #333;
+  word-break: keep-all;
+}
+
+/* ===== 通用区块标题 ===== */
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20rpx;
+}
+
+.section-title {
+  font-size: 32rpx;
+  font-weight: bold;
+  color: #333;
+}
+
+.section-badge {
+  display: inline-flex;
+  align-items: center;
+  background: #ffebee;
+  padding: 6rpx 16rpx;
+  border-radius: 16rpx;
+}
+
+.section-badge text {
+  font-size: 22rpx;
+  color: #e53935;
+  word-break: keep-all;
+  white-space: nowrap;
+}
+
+/* ===== 活跃房间 ===== */
+.active-rooms {
+  margin: 0 30rpx 30rpx;
+  background: #fff;
+  border-radius: 20rpx;
+  padding: 24rpx;
+  box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.06);
+}
+
+.room-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #f9f9f9;
+  border-radius: 16rpx;
+  padding: 24rpx;
+  margin-bottom: 12rpx;
+  border: 1rpx solid #eee;
+}
+
+.room-card:last-child {
+  margin-bottom: 0;
+}
+
+.room-card:active {
+  background: #f0f0f0;
+}
+
+.room-card-left {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.room-code {
+  font-size: 36rpx;
+  font-weight: bold;
+  color: #e53935;
+  letter-spacing: 4rpx;
+  word-break: keep-all;
+  white-space: nowrap;
+}
+
+.room-meta {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+}
+
+.room-members {
+  font-size: 24rpx;
+  color: #666;
+}
+
+.room-time {
+  font-size: 22rpx;
+  color: #999;
+}
+
+.room-card-right {
+  flex-shrink: 0;
+}
+
+.room-enter {
+  font-size: 26rpx;
+  color: #e53935;
+  padding: 10rpx 28rpx;
+  border: 1rpx solid #e53935;
+  border-radius: 24rpx;
+  word-break: keep-all;
+  white-space: nowrap;
+}
+
+/* ===== 用户统计卡片 ===== */
+.stats-card {
+  margin: 0 30rpx 30rpx;
+  background: #fff;
+  border-radius: 20rpx;
+  padding: 24rpx;
+  box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.06);
+}
+
+.stats-header {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+}
+
+.stats-avatar {
+  width: 80rpx;
+  height: 80rpx;
+  border-radius: 50%;
+  background: #e0e0e0;
+  flex-shrink: 0;
+  display: block;
+}
+
+.stats-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+  min-width: 0;
+}
+
+.stats-name {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #333;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stats-record {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  font-size: 24rpx;
+}
+
+.record-win {
+  color: #e53935;
+}
+
+.record-loss {
+  color: #4caf50;
+}
+
+.record-rate {
+  color: #666;
+}
+
+.record-sep {
+  color: #ccc;
+}
+
+.stats-score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.score-value {
+  font-size: 40rpx;
+  font-weight: bold;
+  color: #e53935;
+  word-break: keep-all;
+}
+
+.score-label {
+  font-size: 22rpx;
+  color: #999;
+}
+
+/* ===== 战绩历史 ===== */
+.history-section {
+  margin: 0 30rpx 30rpx;
+  background: #fff;
+  border-radius: 20rpx;
+  padding: 24rpx;
+  box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.06);
+}
+
+.year-header {
+  display: flex;
+  align-items: center;
+  padding: 16rpx 0 12rpx;
+}
+
+.year-dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  background: #999;
+  margin-right: 16rpx;
+}
+
+.year-text {
+  font-size: 28rpx;
+  font-weight: bold;
+  color: #666;
+}
+
+.history-item {
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid #f0f0f0;
+}
+
+.history-item:last-child {
+  border-bottom: none;
+}
+
+.history-top {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-bottom: 8rpx;
+  flex-wrap: wrap;
+}
+
+.history-dot {
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 50%;
+  background: #e53935;
+  flex-shrink: 0;
+}
+
+.history-time {
+  font-size: 24rpx;
+  color: #999;
+  flex-shrink: 0;
+}
+
+.history-room {
+  font-size: 24rpx;
+  color: #666;
+  flex-shrink: 0;
+}
+
+.history-tag {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40rpx;
+  padding: 4rpx 10rpx;
+  border-radius: 6rpx;
+  flex-shrink: 0;
+}
+
+.history-tag text {
+  font-size: 22rpx;
+  font-weight: 500;
+  color: #fff;
+  line-height: 1;
+  word-break: keep-all;
+  white-space: nowrap;
+}
+
+.tag-win {
+  background: #e53935;
+}
+
+.tag-loss {
+  background: #4caf50;
+}
+
+.history-score {
+  font-size: 30rpx;
+  font-weight: bold;
+  margin-left: auto;
+  flex-shrink: 0;
+  word-break: keep-all;
+  white-space: nowrap;
+}
+
+.score-pos {
+  color: #e53935;
+}
+
+.score-neg {
+  color: #4caf50;
+}
+
+.history-players {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.player-tag {
+  font-size: 22rpx;
+  color: #999;
+}
+
+.history-end {
+  text-align: center;
+  padding: 30rpx 0 10rpx;
+  color: #ccc;
+  font-size: 24rpx;
+}
+
+/* ===== 底部版本信息 ===== */
+.footer {
+  text-align: center;
+  padding: 40rpx 0 20rpx;
+}
+
+.footer-text {
+  font-size: 22rpx;
+  color: #ccc;
+}
+
+/* ===== 房间选择器弹窗 ===== */
+.mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0,0,0,0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999;
+}
+
+.room-picker {
+  width: 85%;
+  max-width: 640rpx;
+  background: #fff;
+  border-radius: 24rpx;
+  padding: 30rpx;
+  padding-bottom: calc(30rpx + env(safe-area-inset-bottom));
+}
+
+.picker-title {
+  font-size: 34rpx;
+  font-weight: bold;
+  color: #333;
+  text-align: center;
+  margin-bottom: 8rpx;
+}
+
+.picker-hint {
+  font-size: 24rpx;
+  color: #999;
+  text-align: center;
+  margin-bottom: 24rpx;
+}
+
+.picker-list {
+  max-height: 480rpx;
+  margin-bottom: 20rpx;
+}
+
+.picker-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24rpx 16rpx;
+  border-bottom: 1rpx solid #f0f0f0;
+}
+
+.picker-item:active {
+  background: #f5f5f5;
+}
+
+.picker-item-left {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.picker-room-code {
+  font-size: 32rpx;
+  font-weight: bold;
+  color: #e53935;
+  letter-spacing: 4rpx;
+  word-break: keep-all;
+}
+
+.picker-room-info {
+  font-size: 22rpx;
+  color: #999;
+}
+
+.picker-item-right {
+  flex-shrink: 0;
+}
+
+.picker-enter {
+  font-size: 26rpx;
+  color: #e53935;
+  padding: 8rpx 24rpx;
+  border: 1rpx solid #e53935;
+  border-radius: 24rpx;
+  word-break: keep-all;
+  white-space: nowrap;
+}
+
+.picker-new {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24rpx;
+  border-top: 8rpx solid #f5f5f5;
+}
+
+.picker-new text {
+  font-size: 30rpx;
+  color: #e53935;
+  font-weight: 500;
+  word-break: keep-all;
+}
+
+.picker-new:active {
+  background: #f5f5f5;
+}
+
+.picker-cancel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20rpx;
+}
+
+.picker-cancel text {
+  font-size: 28rpx;
+  color: #999;
+}
+
+/* ===== 加载状态 ===== */
+.loading-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(255,255,255,0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 998;
+  font-size: 28rpx;
+  color: #999;
+}

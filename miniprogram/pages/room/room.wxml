@@ -1,0 +1,201 @@
+<!-- pages/room/room.wxml - 房间页重构 -->
+<view class="page-room" style="padding-top: {{statusBarHeight}}px;">
+
+  <!-- 加载遮罩 -->
+  <view class="loading-mask" wx:if="{{loading}}">
+    <text>加载中...</text>
+  </view>
+
+  <!-- 红色头部 -->
+  <view class="room-header">
+    <view class="header-content">
+      <view class="room-title-row">
+        <text class="room-label">房间号</text>
+        <text class="room-code">{{roomCode}}</text>
+        <view class="copy-btn" bindtap="onCopyRoomCode">
+          <text>复制</text>
+        </view>
+      </view>
+      <!-- 当前玩法标签 -->
+      <view class="room-rule-tag" wx:if="{{roomData.ruleName}}">
+        <text class="rule-tag-icon">🀄</text>
+        <text class="rule-tag-text">{{roomData.ruleName}}</text>
+      </view>
+      <!-- 操作按钮行 -->
+      <view class="action-buttons">
+        <view class="action-btn pink" bindtap="onToggleBroadcast">
+          <text>{{soundEnabled ? '播报开' : '播报关'}}</text>
+        </view>
+        <view class="action-btn pink" bindtap="onShowQr">
+          <text>邀请</text>
+        </view>
+        <view class="action-btn pink" bindtap="onSettle">
+          <text>结算</text>
+        </view>
+        <view class="action-btn gray" bindtap="onShowSettings">
+          <text>设置</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 邀请朋友区 -->
+  <view class="card invite-card">
+    <view class="card-title">邀请朋友加入</view>
+    <view class="card-desc">通过微信分享房间号，好友输入后即可加入</view>
+    <button class="btn-share" open-type="share">
+      <text class="btn-share-icon">📤</text>
+      <text>分享房间邀请</text>
+    </button>
+    <view class="card-hint">分享仅包含房间号，不携带成员隐私信息</view>
+  </view>
+
+  <!-- 当前成员区 -->
+  <view class="card members-card">
+    <view class="card-title">当前房间成员</view>
+    <scroll-view scroll-x class="members-scroll" enhanced show-scrollbar="{{false}}">
+      <view class="members-row">
+        <view
+          class="member-item {{myInfo.userId === item.userId ? 'member-self' : ''}}"
+          wx:for="{{members}}"
+          wx:key="userId"
+          bindtap="onMemberTap"
+          data-member="{{item}}"
+        >
+          <view class="avatar-wrap">
+            <image
+              class="member-avatar"
+              src="{{item.avatarUrl || '/images/default-avatar.png'}}"
+              mode="aspectFill"
+            />
+            <view class="self-tag" wx:if="{{myInfo.userId === item.userId}}">
+              <text>我</text>
+            </view>
+          </view>
+          <view class="member-info">
+            <text class="member-name">{{item.nickname || '玩家'}}</text>
+            <text class="member-score {{item.score >= 0 ? 'score-pos' : 'score-neg'}}">
+              {{item.score >= 0 ? '+' : ''}}{{item.score}}
+            </text>
+          </view>
+        </view>
+      </view>
+    </scroll-view>
+    <view class="members-tip" wx:if="{{members.length === 0}}">
+      <text>点击上方「邀请」按钮邀请好友加入</text>
+    </view>
+  </view>
+
+  <!-- 流水记录区 -->
+  <view class="card log-card">
+    <view class="card-title-row">
+      <text class="card-title">流水记录</text>
+      <text class="card-count">共 {{scoreLogs.length}} 条</text>
+    </view>
+
+    <scroll-view scroll-y class="log-scroll" enhanced show-scrollbar="{{false}}">
+      <view class="log-empty" wx:if="{{scoreLogs.length === 0}}">
+        <text class="empty-text">暂无流水记录</text>
+        <text class="empty-hint">点击成员头像开始记录积分</text>
+      </view>
+
+      <view class="log-item" wx:for="{{scoreLogs}}" wx:key="_id">
+        <!-- 结算日志 -->
+        <view class="log-settle" wx:if="{{item.type === 'settle'}}">
+          <view class="settle-left">
+            <text class="settle-icon">🔄</text>
+            <text class="settle-text">{{item.fromUser.nickname}} 发起了结算归零</text>
+          </view>
+          <text class="settle-time">{{item.timeStr}}</text>
+        </view>
+        <!-- 普通计分日志 -->
+        <view class="log-main" wx:else>
+          <view class="log-left">
+            <view class="log-dot {{item.score >= 0 ? 'dot-pos' : 'dot-neg'}}"></view>
+            <view class="log-info">
+              <view class="log-names">
+                <text class="log-from">{{item.fromUser.nickname}}</text>
+                <text class="log-arrow">→</text>
+                <text class="log-to">{{item.toUser.nickname}}</text>
+              </view>
+              <text class="log-time">{{item.timeStr || ''}}</text>
+            </view>
+          </view>
+          <text class="log-score {{item.score >= 0 ? 'score-pos' : 'score-neg'}}">
+            {{item.score >= 0 ? '+' : ''}}{{item.score}}
+          </text>
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <!-- 底部安全区 -->
+  <view class="bottom-space"></view>
+
+  <!-- 计分弹窗 -->
+  <score-modal
+    wx:if="{{showScoreModal}}"
+    visible="{{showScoreModal}}"
+    target="{{targetMember}}"
+    from-user="{{myInfo}}"
+    room-id="{{roomId}}"
+    quick-scores="{{roomData.quickScores || [10, 50, 100]}}"
+    bind:close="onCloseScoreModal"
+    bind:done="onScoreDone"
+  />
+
+  <!-- 二维码弹窗 -->
+  <qr-modal
+    wx:if="{{showQrModal}}"
+    visible="{{showQrModal}}"
+    room-code="{{roomCode}}"
+    room-id="{{roomId}}"
+    bind:close="onCloseQrModal"
+  />
+
+  <!-- 设置弹窗 -->
+  <view class="settings-mask" wx:if="{{showSettings}}" bindtap="onCloseSettings">
+    <view class="settings-panel" catchtap="">
+      <view class="settings-title">房间设置</view>
+
+      <!-- 修改昵称 -->
+      <view class="settings-item" wx:if="{{!editingNickname}}" bindtap="onEditNickname">
+        <text class="settings-label">修改昵称</text>
+        <text class="settings-value">{{myInfo.nickname || '未设置'}}  ></text>
+      </view>
+      <view class="settings-item nickname-edit" wx:if="{{editingNickname}}">
+        <text class="settings-label">输入昵称</text>
+        <input
+          class="nickname-input"
+          value="{{newNickname}}"
+          bindinput="onNicknameInput"
+          bindconfirm="onNicknameConfirm"
+          maxlength="12"
+          focus="{{nicknameFocus}}"
+          placeholder="请输入昵称"
+        />
+        <text class="nickname-confirm" bindtap="onNicknameConfirm">确定</text>
+      </view>
+
+      <!-- 音效开关 -->
+      <view class="settings-item" bindtap="onToggleSound">
+        <text class="settings-label">音效</text>
+        <switch checked="{{soundEnabled}}" color="#e53935" />
+      </view>
+
+      <!-- 结束房间 -->
+      <view class="settings-item warn" bindtap="onCloseRoom">
+        <text>结束房间</text>
+      </view>
+
+      <!-- 退出房间 -->
+      <view class="settings-item danger" bindtap="onExitRoom">
+        <text>退出房间</text>
+      </view>
+
+      <view class="settings-cancel" bindtap="onCloseSettings">
+        <text>取消</text>
+      </view>
+    </view>
+  </view>
+</view>
