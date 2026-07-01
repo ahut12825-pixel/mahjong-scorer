@@ -38,7 +38,7 @@
   "appid": "wx7aa6cab78e3426f8",
   "projectname": "mahjong-scorer",
   "cloudfunctionTemplateRoot": "",
-  "description": "打牌计分 - 麻将/棋牌计分小程序",
+  "description": "胡了没 - 麻将/棋牌计分小程序",
   "condition": {},
   "compileType": "miniprogram",
   "simulatorPluginLibVersion": {},

@@ -23,7 +23,7 @@
       <view class="brand-badge">
         <text class="badge-icon">分</text>
       </view>
-      <text class="brand-name">打牌计分GO</text>
+      <text class="brand-name">胡了没</text>
       <text class="brand-desc">亲朋好友面对面打牌的计分工具</text>
     </view>
   </view>
@@ -143,7 +143,7 @@
 
   <!-- 底部版本信息 -->
   <view class="footer">
-    <text class="footer-text">打牌计分GO v1.0.0</text>
+    <text class="footer-text">胡了没 v1.0.0</text>
   </view>
 
   <!-- 房间选择器弹窗 -->

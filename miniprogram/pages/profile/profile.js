@@ -318,7 +318,7 @@ Page({
     const stats = this.data.stats || {}
     const userInfo = this.data.userInfo || {}
     return {
-      title: `${userInfo.nickname || '打牌计分GO'} - 总积分${stats.totalScore || 0}`,
+      title: `${userInfo.nickname || '胡了没'} - 总积分${stats.totalScore || 0}`,
       imageUrl: '/images/app-icon.png'
     }
   }

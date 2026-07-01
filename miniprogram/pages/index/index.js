@@ -472,7 +472,7 @@ Page({
   // 微信原生分享
   onShareAppMessage() {
     return {
-      title: '打牌计分GO - 亲朋好友面对面打牌的计分工具',
+      title: '胡了没 - 亲朋好友面对面打牌的计分工具',
       path: '/pages/index/index',
       imageUrl: '/images/app-icon.png'
     }
