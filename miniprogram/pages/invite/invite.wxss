@@ -1,0 +1,226 @@
+/* pages/invite/invite.wxss */
+
+.page-invite {
+  min-height: 100vh;
+  background: #f5f5f5;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ===== 导航栏 ===== */
+.nav-bar {
+  background: #fff;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.nav-content {
+  height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24rpx;
+}
+
+.nav-back {
+  width: 64rpx;
+  height: 64rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-back-icon {
+  font-size: 48rpx;
+  color: #333;
+  font-weight: 300;
+}
+
+.nav-title {
+  font-size: 34rpx;
+  font-weight: bold;
+  color: #333;
+}
+
+.nav-placeholder {
+  width: 64rpx;
+}
+
+/* ===== 主内容 ===== */
+.invite-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 60rpx 48rpx 80rpx;
+}
+
+/* ===== 成功提示 ===== */
+.success-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 48rpx;
+}
+
+.success-icon {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 50%;
+  background: #4caf50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 24rpx;
+}
+
+.success-icon text {
+  font-size: 48rpx;
+  color: #fff;
+  font-weight: bold;
+}
+
+.success-title {
+  font-size: 40rpx;
+  font-weight: bold;
+  color: #333;
+  margin-bottom: 8rpx;
+}
+
+.success-sub {
+  font-size: 28rpx;
+  color: #999;
+}
+
+/* ===== 房间号 ===== */
+.room-code-section {
+  text-align: center;
+  margin-bottom: 48rpx;
+}
+
+.code-label {
+  font-size: 26rpx;
+  color: #999;
+  display: block;
+  margin-bottom: 12rpx;
+}
+
+.room-code {
+  font-size: 80rpx;
+  font-weight: bold;
+  color: #e53935;
+  letter-spacing: 16rpx;
+  word-break: keep-all;
+  white-space: nowrap;
+}
+
+/* ===== 二维码占位 ===== */
+.qr-section {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 32rpx;
+}
+
+.qr-box {
+  width: 320rpx;
+  height: 320rpx;
+  background: #fff;
+  border-radius: 20rpx;
+  border: 2rpx solid #eee;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.qr-img {
+  width: 300rpx;
+  height: 300rpx;
+}
+
+/* ===== 转发提示 ===== */
+.share-hint {
+  margin-bottom: 40rpx;
+}
+
+.share-hint text {
+  font-size: 26rpx;
+  color: #999;
+}
+
+/* ===== 操作按钮 ===== */
+.action-section {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 24rpx;
+  margin-bottom: 48rpx;
+}
+
+.action-section button::after {
+  display: none;
+}
+
+.btn-copy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  color: #e53935;
+  border: 2rpx solid #e53935;
+  border-radius: 48rpx;
+  font-size: 30rpx;
+  padding: 24rpx 0;
+  word-break: keep-all;
+  white-space: nowrap;
+}
+
+.btn-copy:active {
+  background: #ffebee;
+}
+
+.btn-share {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #e53935;
+  color: #fff;
+  border: none;
+  border-radius: 48rpx;
+  font-size: 30rpx;
+  padding: 24rpx 0;
+  word-break: keep-all;
+  white-space: nowrap;
+}
+
+.btn-share:active {
+  background: #c62828;
+}
+
+/* ===== 进入房间 ===== */
+.enter-section {
+  width: 100%;
+}
+
+.btn-enter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  background: #333;
+  color: #fff;
+  border-radius: 48rpx;
+  font-size: 32rpx;
+  font-weight: bold;
+  padding: 28rpx 0;
+}
+
+.btn-enter:active {
+  background: #222;
+}
+
+.enter-arrow {
+  font-size: 32rpx;
+  color: rgba(255, 255, 255, 0.7);
+}

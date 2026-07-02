@@ -2,16 +2,36 @@
 // 模板（名称、简介、快捷分）与规则（分区详情）分离，可独立维护
 
 /**
- * 内置模板列表（精简结构，用于列表展示）
+ * 内置分类列表（按游戏类型分组，用于列表展示）
  */
-const BUILTIN_TEMPLATES = [
-  { _id: 'sc_mahjong', name: '四川麻将', presetId: 'sc_mahjong', description: '血战到底，一家胡了继续打', quickScores: [10, 20, 50, 100] },
-  { _id: 'gj_mahjong', name: '国标麻将', presetId: 'gj_mahjong', description: '81番种，按番计分', quickScores: [1, 2, 4, 8] },
-  { _id: 'gd_mahjong', name: '广东麻将', presetId: 'gd_mahjong', description: '推倒胡，鸡平胡', quickScores: [5, 10, 20, 50] },
-  { _id: 'hn_mahjong', name: '湖南麻将', presetId: 'hn_mahjong', description: '转转麻将，可抓鸟', quickScores: [10, 20, 50, 100] },
-  { _id: 'fj_mahjong', name: '福建麻将', presetId: 'fj_mahjong', description: '游金、金龙', quickScores: [5, 10, 20, 50] },
-  { _id: 'custom', name: '自由玩法', presetId: 'custom', description: '自定义规则', quickScores: [10, 20, 50, 100] }
+const BUILTIN_CATEGORIES = [
+  {
+    category: '麻将地方玩法',
+    icon: '🀄',
+    id: 'mahjong',
+    children: [
+      { _id: 'sc_mahjong', name: '四川麻将', presetId: 'sc_mahjong', description: '血战到底，一家胡了继续打', quickScores: [10, 20, 50, 100] },
+      { _id: 'gj_mahjong', name: '国标麻将', presetId: 'gj_mahjong', description: '81番种，按番计分', quickScores: [1, 2, 4, 8] },
+      { _id: 'gd_mahjong', name: '广东麻将', presetId: 'gd_mahjong', description: '推倒胡，鸡平胡', quickScores: [5, 10, 20, 50] },
+      { _id: 'hn_mahjong', name: '湖南麻将', presetId: 'hn_mahjong', description: '转转麻将，可抓鸟', quickScores: [10, 20, 50, 100] },
+      { _id: 'fj_mahjong', name: '福建麻将', presetId: 'fj_mahjong', description: '游金、金龙', quickScores: [5, 10, 20, 50] },
+      { _id: 'custom', name: '自由玩法', presetId: 'custom', description: '自定义规则', quickScores: [10, 20, 50, 100] }
+    ]
+  },
+  {
+    category: '德州扑克',
+    icon: '🃏',
+    id: 'poker',
+    children: [
+      { _id: 'texas_holdem', name: '德州扑克', presetId: 'texas_holdem', description: 'No Limit Hold\'em，比牌型大小', quickScores: [10, 50, 100, 500] }
+    ]
+  }
 ]
+
+/**
+ * 扁平模板列表（从 BUILTIN_CATEGORIES 展开，向后兼容）
+ */
+const BUILTIN_TEMPLATES = BUILTIN_CATEGORIES.reduce((arr, cat) => arr.concat(cat.children), [])
 
 /**
  * 内置规则详情（按 presetId 索引，可独立增删改）
@@ -84,6 +104,49 @@ const BUILTIN_RULES = {
     { title: '算分规则', items: ['底分 × 番数', '游金：底分 ×2', '双游金：底分 ×4', '金龙（三张金牌）：底分 ×8', '天胡 / 地胡：底分 ×8', '自摸加倍'] },
     { title: '特殊规则', items: ['抢金：别家打出金牌可抢胡', '花牌额外加分', '补花后摸到金牌可再游'] }
   ],
+  texas_holdem: [
+    { title: '基本规则', items: [
+      { text: '德州扑克牌型与规则\n每人发 2 张底牌，从底牌 + 5 张公共牌中选 5 张组成最优牌型，牌型最大者赢', img: '/images/tiles/texas_hands.jpg' },
+      '公共牌分三轮发：翻牌（Flop）3 张 → 转牌（Turn）1 张 → 河牌（River）1 张',
+      '从 2 张底牌 + 5 张公共牌中选 5 张组成最优牌型',
+      '四轮下注：翻前（Pre-Flop）→ 翻牌 → 转牌 → 河牌',
+      '最后一轮下注结束后摊牌（Showdown），牌型最大者赢'
+    ]},
+    { title: '牌型排名', subtitle: '从高到低，5 张牌组成', items: [
+      '皇家同花顺（Royal Flush）：A-K-Q-J-10 同花色，最强牌',
+      '同花顺（Straight Flush）：五张同花色顺子',
+      '四条（Four of a Kind）：四张相同点数',
+      '葫芦（Full House）：三条 + 一对',
+      '同花（Flush）：五张同花色（不顺）',
+      '顺子（Straight）：五张连续点数（不同花色）',
+      '三条（Three of a Kind）：三张相同点数',
+      '两对（Two Pair）：两组一对',
+      '一对（One Pair）：两张相同点数',
+      '高牌（High Card）：无组合，比最大单牌'
+    ]},
+    { title: '下注规则', items: [
+      '翻前：庄家左侧小盲（SB）和大盲（BB）先下盲注',
+      '翻前下注顺序：枪口位（UTG）起顺时针，大盲最后行动',
+      '翻牌/转牌/河牌：小盲起顺时针行动，庄家最后',
+      '每轮可选操作：弃牌（Fold）、跟注（Call）、加注（Raise）、全押（All-In）、过牌（Check，当前无加注时）',
+      '加注下限：不得低于大盲注金额；前一次加注的差额',
+      '加注无上限（No Limit）：可随时全押（All-In）'
+    ]},
+    { title: '摊牌与比牌', items: [
+      '最后一轮未弃牌的玩家亮牌比大小',
+      '相同牌型比最大单牌（Kicker），如两对相同则比第五张',
+      '顺子中 A 可作最大（A-K-Q-J-10）或最小（A-2-3-4-5），不允许环绕（Q-K-A-2-3）',
+      '花色无大小之分，同牌型同点数则平分底池（Split Pot）',
+      '全押（All-In）玩家参与主池（Main Pot），超出部分进入边池（Side Pot），边池仅余下玩家争夺'
+    ]},
+    { title: '常见策略提示', items: [
+      '位置优势：越靠后行动信息越多，庄家位（Button）最有优势',
+      '翻前起手牌：AA/KK/AK 为强牌，同花连张（如 8♠9♠）有潜力',
+      '底池赔率（Pot Odds）：跟注金额 /（底池 + 跟注金额），判断追牌是否划算',
+      '隐含赔率（Implied Odds）：除当前底池外预估后续可赢筹码',
+      '半诈唬（Semi-Bluff）：用听牌（Draw）下注，既可能直接赢也可能中牌'
+    ]}
+  ],
   custom: [
     { title: '说明', items: ['自由定义规则和分数', '开房前约定好底分和番型', '适合朋友间自定义玩法'] }
   ]
@@ -99,6 +162,7 @@ function getRulesByPresetId(presetId) {
 }
 
 module.exports = {
+  BUILTIN_CATEGORIES,
   BUILTIN_TEMPLATES,
   BUILTIN_RULES,
   getRulesByPresetId

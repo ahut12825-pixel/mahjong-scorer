@@ -1,5 +1,6 @@
 <!-- pages/profile/profile.wxml - 我的页面 -->
 <view class="page-profile">
+  <scroll-view scroll-y="{{!showPosterPreview && !showDice && !showFanCalc && !showNicknameModal && !showRuleDetail}}" class="page-scroll" enhanced show-scrollbar="{{false}}">
 
   <!-- 加载状态 -->
   <view class="loading-mask" wx:if="{{loading}}">
@@ -95,11 +96,11 @@
   <view class="card toolbox-card">
     <view class="toolbox-title">工具箱</view>
 
-    <!-- 地方玩法 -->
+    <!-- 玩法规则 -->
     <view class="toolbox-item" bindtap="onToggleRules">
       <view class="toolbox-left">
-        <text class="toolbox-icon">🎴</text>
-        <text class="toolbox-label">地方玩法</text>
+        <text class="toolbox-icon">📖</text>
+        <text class="toolbox-label">玩法规则</text>
       </view>
       <view class="toolbox-right">
         <text class="toolbox-value" wx:if="{{selectedRuleName}}">{{selectedRuleName}}</text>
@@ -107,21 +108,36 @@
       </view>
     </view>
 
-    <!-- 规则模板列表 -->
+    <!-- 分类规则列表 -->
     <view class="rules-list" wx:if="{{rulesShow}}">
-      <view
-        class="rule-item {{item._id === selectedRuleId ? 'rule-selected' : ''}}"
-        wx:for="{{ruleTemplates}}"
-        wx:key="_id"
-        bindtap="onShowRuleDetail"
-        data-rule="{{item}}"
-      >
-        <view class="rule-text">
-          <text class="rule-name">{{item.name}}</text>
-          <text class="rule-desc">{{item.description}}</text>
+      <view class="rule-category" wx:for="{{ruleCategories}}" wx:for-item="cat" wx:key="id">
+        <!-- 分类标题 -->
+        <view class="category-header" bindtap="onToggleCategory" data-cat-id="{{cat.id}}">
+          <view class="category-left">
+            <text class="category-icon">{{cat.icon}}</text>
+            <text class="category-name">{{cat.category}}</text>
+            <text class="category-count">{{cat.children.length}}</text>
+          </view>
+          <text class="category-arrow">{{expandedCategory === cat.id ? '▾' : '›'}}</text>
         </view>
-        <text class="rule-check" wx:if="{{item._id === selectedRuleId}}">✓</text>
-        <text class="rule-arrow">›</text>
+        <!-- 子项列表 -->
+        <view class="category-children" wx:if="{{expandedCategory === cat.id}}">
+          <view
+            class="rule-item {{item._id === selectedRuleId ? 'rule-selected' : ''}}"
+            wx:for="{{cat.children}}"
+            wx:for-item="item"
+            wx:key="_id"
+            bindtap="onShowRuleDetail"
+            data-rule="{{item}}"
+          >
+            <view class="rule-text">
+              <text class="rule-name">{{item.name}}</text>
+              <text class="rule-desc">{{item.description}}</text>
+            </view>
+            <text class="rule-check" wx:if="{{item._id === selectedRuleId}}">✓</text>
+            <text class="rule-arrow">›</text>
+          </view>
+        </view>
       </view>
     </view>
 
@@ -164,6 +180,46 @@
         </view>
       </view>
     </view>
+
+    <view class="toolbox-divider"></view>
+
+    <!-- 掷骰子 -->
+    <view class="toolbox-item" bindtap="onOpenDice">
+      <view class="toolbox-left">
+        <text class="toolbox-icon">🎲</text>
+        <text class="toolbox-label">掷骰子</text>
+      </view>
+      <view class="toolbox-right">
+        <text class="toolbox-arrow">›</text>
+      </view>
+    </view>
+
+    <view class="toolbox-divider"></view>
+
+    <!-- 番数计算器 -->
+    <view class="toolbox-item" bindtap="onOpenFanCalc">
+      <view class="toolbox-left">
+        <text class="toolbox-icon">🧮</text>
+        <text class="toolbox-label">番数计算器</text>
+      </view>
+      <view class="toolbox-right">
+        <text class="toolbox-value" wx:if="{{fanResult && fanResult.totalFan !== undefined}}">{{fanResult.multiplier === '封顶' ? '封顶' : fanResult.multiplier + '倍'}}</text>
+        <text class="toolbox-arrow">›</text>
+      </view>
+    </view>
+
+    <view class="toolbox-divider"></view>
+
+    <!-- 战绩海报 -->
+    <view class="toolbox-item" bindtap="onGeneratePoster">
+      <view class="toolbox-left">
+        <text class="toolbox-icon">🖼️</text>
+        <text class="toolbox-label">战绩海报</text>
+      </view>
+      <view class="toolbox-right">
+        <text class="toolbox-arrow">›</text>
+      </view>
+    </view>
   </view>
 
   <!-- 底部 -->
@@ -172,6 +228,8 @@
     <text class="footer-text">V1.0.0</text>
   </view>
 
+  </scroll-view>
+
   <!-- 玩法详情弹窗 -->
   <view class="rule-detail-modal" wx:if="{{showRuleDetail}}" catchtouchmove="preventBubble">
     <view class="modal-mask" bindtap="onCloseRuleDetail"></view>
@@ -179,7 +237,7 @@
       <!-- 头部 -->
       <view class="rule-detail-header">
         <view class="rule-detail-title-row">
-          <text class="rule-detail-icon">🀄</text>
+          <text class="rule-detail-icon">{{detailRule.catIcon || '🎴'}}</text>
           <text class="rule-detail-name">{{detailRule.name}}</text>
         </view>
         <text class="rule-detail-desc">{{detailRule.description}}</text>
@@ -247,6 +305,157 @@
         <button class="modal-btn modal-cancel" bindtap="onCloseNicknameModal">取消</button>
         <button class="modal-btn modal-confirm" bindtap="onConfirmNickname">确定</button>
       </view>
+    </view>
+  </view>
+
+  <!-- 掷骰子弹窗 -->
+  <view class="dice-modal" wx:if="{{showDice}}" catchtouchmove="preventBubble">
+    <view class="modal-mask" bindtap="onCloseDice"></view>
+    <view class="dice-body">
+      <view class="dice-header">
+        <text class="dice-title">🎲 掷骰子</text>
+        <view class="dice-close" bindtap="onCloseDice">×</view>
+      </view>
+
+      <view class="dice-area">
+        <view class="dice-face {{diceRolling ? 'dice-rolling' : ''}}">
+          <view class="dice-grid">
+            <view class="dice-cell" wx:for="{{9}}" wx:for-item="cell" wx:for-index="ci" wx:key="*this">
+              <view wx:if="{{diceDots[0][ci]}}" class="dice-dot"></view>
+            </view>
+          </view>
+        </view>
+        <view class="dice-face {{diceRolling ? 'dice-rolling' : ''}}">
+          <view class="dice-grid">
+            <view class="dice-cell" wx:for="{{9}}" wx:for-item="cell" wx:for-index="ci" wx:key="*this">
+              <view wx:if="{{diceDots[1][ci]}}" class="dice-dot"></view>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view class="dice-result" wx:if="{{!diceRolling && diceValues[0] > 0}}">
+        <text class="dice-result-text">{{diceValues[0]}} + {{diceValues[1]}} = {{diceValues[0] + diceValues[1]}}</text>
+      </view>
+      <view class="dice-result" wx:if="{{diceRolling}}">
+        <text class="dice-result-text" style="color:#999">掷骰中...</text>
+      </view>
+
+      <view class="dice-footer">
+        <view class="dice-roll-btn {{diceRolling ? 'btn-disabled' : ''}}" bindtap="onRollDice">
+          <text>{{diceRolling ? '掷骰中...' : '掷骰子'}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 番数计算器弹窗 -->
+  <view class="fan-modal" wx:if="{{showFanCalc}}" catchtouchmove="preventBubble">
+    <view class="modal-mask" bindtap="onCloseFanCalc"></view>
+    <view class="fan-body">
+      <view class="fan-header">
+        <text class="fan-title">🧮 四川麻将番数计算</text>
+        <view class="fan-close" bindtap="onCloseFanCalc">×</view>
+      </view>
+
+      <scroll-view class="fan-scroll" scroll-y enhanced show-scrollbar="{{false}}">
+        <view class="fan-sections">
+          <!-- 特殊番型 -->
+          <view class="fan-section">
+            <view class="fan-section-title">特殊番型</view>
+            <view class="fan-chip-group">
+              <view class="fan-chip {{fanSpecial === 'tianhu' ? 'chip-active' : ''}}" bindtap="onFanSpecialTap" data-value="tianhu">天胡</view>
+              <view class="fan-chip {{fanSpecial === 'dihu' ? 'chip-active' : ''}}" bindtap="onFanSpecialTap" data-value="dihu">地胡</view>
+              <view class="fan-chip {{fanSpecial === '' ? 'chip-active' : ''}}" bindtap="onFanSpecialTap" data-value="">无</view>
+            </view>
+          </view>
+
+          <!-- 底番 -->
+          <view class="fan-section" wx:if="{{fanSpecial === ''}}">
+            <view class="fan-section-title">底番（单选）</view>
+            <view class="fan-chip-group">
+              <view
+                class="fan-chip fan-chip-wide {{fanBase === item.key ? 'chip-active' : ''}}"
+                wx:for="{{fanBaseOptions}}" wx:key="key"
+                bindtap="onFanBaseTap" data-value="{{item.key}}"
+              >
+                <text class="chip-name">{{item.name}}</text>
+                <text class="chip-fan">{{item.fan}}番 ×{{item.multiplier}}</text>
+              </view>
+            </view>
+          </view>
+
+          <!-- 叠加番 -->
+          <view class="fan-section" wx:if="{{fanSpecial === ''}}">
+            <view class="fan-section-title">叠加番（多选，每种 +1 番）</view>
+            <view class="fan-chip-group">
+              <view
+                class="fan-chip {{fanOverlay[item.key] ? 'chip-checked' : ''}}"
+                wx:for="{{fanOverlayOptions}}" wx:key="key"
+                bindtap="onFanOverlayTap" data-key="{{item.key}}"
+              >
+                <text class="chip-check">{{fanOverlay[item.key] ? '✓' : ''}}</text>
+                <text>{{item.name}}</text>
+              </view>
+            </view>
+            <!-- 根计数 -->
+            <view class="fan-root-row">
+              <text class="fan-root-label">根（四归一组数，每根 +1 番）</text>
+              <view class="fan-root-ctrl">
+                <view class="fan-root-btn {{fanRootCount <= 0 ? 'btn-off' : ''}}" bindtap="onFanRootDec">−</view>
+                <text class="fan-root-value">{{fanRootCount}}</text>
+                <view class="fan-root-btn {{fanRootCount >= 4 ? 'btn-off' : ''}}" bindtap="onFanRootInc">+</view>
+              </view>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+
+      <!-- 结果栏 -->
+      <view class="fan-result-bar">
+        <view class="fan-result-info">
+          <text class="fan-result-formula">{{fanResult.formula}}</text>
+          <view class="fan-result-row">
+            <text class="fan-result-total">{{fanResult.totalFan === '封顶' ? '封顶' : fanResult.totalFan + '番'}}</text>
+            <text class="fan-result-multiplier">{{fanResult.multiplier === '封顶' ? '' : '×' + fanResult.multiplier}}</text>
+          </view>
+        </view>
+        <view class="fan-reset-btn" bindtap="onFanReset">重置</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 离屏 Canvas（用于生成海报） -->
+  <canvas
+    type="2d"
+    id="posterCanvas"
+    style="width:375px;height:600px;position:fixed;left:-9999px;top:-9999px;opacity:0;"
+  ></canvas>
+
+  <!-- 海报预览弹窗 -->
+  <view class="poster-modal" wx:if="{{showPosterPreview}}" catchtouchmove="preventBubble">
+    <view class="modal-mask" bindtap="onClosePosterPreview"></view>
+    <view class="poster-card">
+      <scroll-view scroll-y enhanced show-scrollbar="{{false}}" bounces="{{false}}" class="poster-scroll">
+        <view class="poster-frame">
+          <image class="poster-img" src="{{posterTempPath}}" mode="widthFix" />
+        </view>
+        <view class="poster-share-area">
+          <view class="poster-share-row">
+            <view class="share-icon-item">
+              <image class="share-icon-img" src="/images/icon-share-friends.jpg" mode="aspectFit" />
+              <text class="share-icon-label">转发给朋友</text>
+              <button class="share-btn-overlay" open-type="share"></button>
+            </view>
+            <view class="share-icon-item">
+              <image class="share-icon-img share-icon-moments" src="/images/icon-share-moments.jpg" mode="aspectFit" />
+              <text class="share-icon-label">分享到朋友圈</text>
+              <button class="share-btn-overlay" open-type="share" data-scene="timeline"></button>
+            </view>
+          </view>
+        </view>
+        <view class="poster-dismiss" bindtap="onClosePosterPreview">关闭</view>
+      </scroll-view>
     </view>
   </view>
 </view>

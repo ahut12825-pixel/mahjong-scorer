@@ -342,7 +342,7 @@ Page({
         const { roomId, roomCode } = res.data
         this.setData({ activeRooms: [] })
         wx.navigateTo({
-          url: `/pages/room/room?roomId=${roomId}&roomCode=${roomCode}`
+          url: `/pages/invite/invite?roomId=${roomId}&roomCode=${roomCode}`
         })
       } else {
         wx.showToast({ title: res.message || '创建失败', icon: 'none' })
@@ -380,7 +380,7 @@ Page({
       if (res.code === 0) {
         const { roomId, roomCode } = res.data
         wx.navigateTo({
-          url: `/pages/room/room?roomId=${roomId}&roomCode=${roomCode}`
+          url: `/pages/invite/invite?roomId=${roomId}&roomCode=${roomCode}`
         })
       } else {
         wx.showToast({ title: res.message, icon: 'none' })

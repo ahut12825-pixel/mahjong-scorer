@@ -1,8 +1,44 @@
 // pages/profile/profile.js
 const cloud = require('../../utils/cloud')
-const { BUILTIN_TEMPLATES, getRulesByPresetId } = require('../../utils/rulePresets')
+const { BUILTIN_CATEGORIES, BUILTIN_TEMPLATES, getRulesByPresetId } = require('../../utils/rulePresets')
 const { checkAchievements } = require('../../utils/achievements')
 const nearby = require('../../utils/nearby')
+
+// 骰子点阵映射（3×3 网格，true = 显示圆点）
+// 布局: [0,1,2 / 3,4,5 / 6,7,8] = [左上,上,右上 / 左,中,右 / 左下,下,右下]
+const DICE_DOT_MAP = {
+  1: [0,0,0, 0,1,0, 0,0,0],
+  2: [0,0,1, 0,0,0, 1,0,0],
+  3: [0,0,1, 0,1,0, 1,0,0],
+  4: [1,0,1, 0,0,0, 1,0,1],
+  5: [1,0,1, 0,1,0, 1,0,1],
+  6: [1,0,1, 1,0,1, 1,0,1]
+}
+
+// 四川麻将底番选项
+const FAN_BASE_OPTIONS = [
+  { key: 'pinghu',       name: '平胡',       fan: 0, multiplier: 1 },
+  { key: 'pengpenghu',   name: '碰碰胡',     fan: 1, multiplier: 2 },
+  { key: 'qidui',        name: '七对',       fan: 2, multiplier: 4 },
+  { key: 'qingyise',     name: '清一色',     fan: 2, multiplier: 4 },
+  { key: 'longqidui',    name: '龙七对',     fan: 3, multiplier: 8 },
+  { key: 'jingoudiao',   name: '金钩钓',     fan: 3, multiplier: 8 },
+  { key: 'qingqidui',    name: '清七对',     fan: 4, multiplier: 16 },
+  { key: 'shuanglongqd', name: '双龙七对',   fan: 4, multiplier: 16 },
+  { key: 'qingjingou',   name: '清金钩钓',   fan: 4, multiplier: 16 },
+  { key: 'sanlongqd',    name: '三龙七对',   fan: 5, multiplier: 32 },
+  { key: 'shibaluohan',  name: '十八罗汉',   fan: 5, multiplier: 32 },
+  { key: 'qingsblh',     name: '清十八罗汉', fan: 6, multiplier: 64 }
+]
+
+// 叠加番选项
+const FAN_OVERLAY_OPTIONS = [
+  { key: 'zimo',      name: '自摸' },
+  { key: 'ganghua',   name: '杠上花' },
+  { key: 'gangpao',   name: '杠上炮' },
+  { key: 'qianggang', name: '抢杠胡' },
+  { key: 'haidi',     name: '海底捞月' }
+]
 
 Page({
   data: {
@@ -26,12 +62,30 @@ Page({
     badges: [],
     // 工具箱 - 地方玩法
     rulesShow: false,
-    ruleTemplates: [],
+    ruleCategories: [],
+    expandedCategory: '',
     selectedRuleId: '',
     selectedRuleName: '',
     // 玩法详情弹窗
     showRuleDetail: false,
-    detailRule: null
+    detailRule: null,
+    // 掷骰子
+    showDice: false,
+    diceRolling: false,
+    diceValues: [1, 1],
+    diceDots: [DICE_DOT_MAP[1], DICE_DOT_MAP[1]],
+    // 番数计算器
+    showFanCalc: false,
+    fanSpecial: '',
+    fanBase: 'pinghu',
+    fanOverlay: {},
+    fanRootCount: 0,
+    fanBaseOptions: FAN_BASE_OPTIONS,
+    fanOverlayOptions: FAN_OVERLAY_OPTIONS,
+    fanResult: { totalFan: 0, multiplier: 1, formula: '请选择底番' },
+    // 战绩海报
+    showPosterPreview: false,
+    posterTempPath: ''
   },
 
   _originalNickname: '',
@@ -193,12 +247,31 @@ Page({
     const selectedRuleName = wx.getStorageSync('selectedRuleName') || ''
     this.setData({ selectedRuleId, selectedRuleName })
 
-    // 先用内置模板填充，云函数返回后再替换
-    this.setData({ ruleTemplates: BUILTIN_TEMPLATES })
+    // 自动展开包含已选玩法的分类
+    let expandedCategory = ''
+    if (selectedRuleId) {
+      for (const cat of BUILTIN_CATEGORIES) {
+        if (cat.children.some(c => c._id === selectedRuleId)) {
+          expandedCategory = cat.id
+          break
+        }
+      }
+    }
+
+    // 先用内置分类填充，云函数返回后再替换
+    this.setData({ ruleCategories: BUILTIN_CATEGORIES, expandedCategory })
 
     cloud.getRuleTemplates().then(res => {
       if (res.code === 0 && res.data.templates && res.data.templates.length > 0) {
-        this.setData({ ruleTemplates: res.data.templates })
+        // 云函数返回扁平列表时，按分类重组
+        const cloudTemplates = res.data.templates
+        const categories = BUILTIN_CATEGORIES.map(cat => ({
+          ...cat,
+          children: cat.children.map(child =>
+            cloudTemplates.find(t => t._id === child._id) || child
+          )
+        }))
+        this.setData({ ruleCategories: categories })
       }
     }).catch(err => {
       console.error('获取规则模板失败:', err)
@@ -210,12 +283,27 @@ Page({
     this.setData({ rulesShow: !this.data.rulesShow })
   },
 
+  onToggleCategory(e) {
+    const catId = e.currentTarget.dataset.catId
+    this.setData({
+      expandedCategory: this.data.expandedCategory === catId ? '' : catId
+    })
+  },
+
   onShowRuleDetail(e) {
     const rule = e.currentTarget.dataset.rule
     if (!rule) return
     const presetId = rule.presetId || rule._id
     const rules = rule.rules || getRulesByPresetId(presetId)
-    this.setData({ showRuleDetail: true, detailRule: { ...rule, rules } })
+    // 找到所属分类的 icon
+    let catIcon = '🎴'
+    for (const cat of this.data.ruleCategories) {
+      if (cat.children.some(c => c._id === rule._id)) {
+        catIcon = cat.icon
+        break
+      }
+    }
+    this.setData({ showRuleDetail: true, detailRule: { ...rule, rules, catIcon } })
   },
 
   onCloseRuleDetail() {
@@ -290,8 +378,508 @@ Page({
     nearby.navToPlace({ lat, lng, name, addr })
   },
 
+  // ===== 掷骰子 =====
+  onOpenDice() {
+    this.setData({ showDice: true })
+  },
+
+  onCloseDice() {
+    if (this._diceTimer) {
+      clearTimeout(this._diceTimer)
+      this._diceTimer = null
+    }
+    this.setData({ showDice: false, diceRolling: false })
+  },
+
+  _setDiceValues(values) {
+    this.setData({
+      diceValues: values,
+      diceDots: values.map(v => DICE_DOT_MAP[v] || DICE_DOT_MAP[1])
+    })
+  },
+
+  onRollDice() {
+    if (this.data.diceRolling) return
+    this.setData({ diceRolling: true })
+
+    const finalValues = [
+      Math.ceil(Math.random() * 6),
+      Math.ceil(Math.random() * 6)
+    ]
+
+    let elapsed = 0
+    const roll = () => {
+      elapsed += 60
+      if (elapsed < 600) {
+        this._setDiceValues([Math.ceil(Math.random() * 6), Math.ceil(Math.random() * 6)])
+        this._diceTimer = setTimeout(roll, 60)
+      } else if (elapsed < 1000) {
+        this._setDiceValues([Math.ceil(Math.random() * 6), Math.ceil(Math.random() * 6)])
+        this._diceTimer = setTimeout(roll, 120)
+      } else {
+        this._setDiceValues(finalValues)
+        this._diceTimer = setTimeout(() => {
+          this.setData({ diceRolling: false })
+          this._diceTimer = null
+        }, 200)
+      }
+    }
+    this._diceTimer = setTimeout(roll, 60)
+  },
+
+  // ===== 番数计算器 =====
+  onOpenFanCalc() {
+    this.setData({ showFanCalc: true })
+    this._computeFanResult()
+  },
+
+  onCloseFanCalc() {
+    this.setData({ showFanCalc: false })
+  },
+
+  onFanSpecialTap(e) {
+    this.setData({ fanSpecial: e.currentTarget.dataset.value })
+    this._computeFanResult()
+  },
+
+  onFanBaseTap(e) {
+    this.setData({ fanBase: e.currentTarget.dataset.value })
+    this._computeFanResult()
+  },
+
+  onFanOverlayTap(e) {
+    const key = e.currentTarget.dataset.key
+    this.setData({ [`fanOverlay.${key}`]: !this.data.fanOverlay[key] })
+    this._computeFanResult()
+  },
+
+  onFanRootInc() {
+    if (this.data.fanRootCount >= 4) return
+    this.setData({ fanRootCount: this.data.fanRootCount + 1 })
+    this._computeFanResult()
+  },
+
+  onFanRootDec() {
+    if (this.data.fanRootCount <= 0) return
+    this.setData({ fanRootCount: this.data.fanRootCount - 1 })
+    this._computeFanResult()
+  },
+
+  onFanReset() {
+    this.setData({
+      fanSpecial: '',
+      fanBase: 'pinghu',
+      fanOverlay: {},
+      fanRootCount: 0
+    })
+    this._computeFanResult()
+  },
+
+  _computeFanResult() {
+    const { fanBase, fanSpecial, fanOverlay, fanRootCount } = this.data
+
+    if (fanSpecial === 'tianhu' || fanSpecial === 'dihu') {
+      const name = fanSpecial === 'tianhu' ? '天胡' : '地胡'
+      this.setData({
+        fanResult: { totalFan: '封顶', multiplier: '封顶', formula: `${name} → 直接封顶，不叠加其他番型` }
+      })
+      return
+    }
+
+    const baseOpt = FAN_BASE_OPTIONS.find(o => o.key === fanBase) || FAN_BASE_OPTIONS[0]
+    let totalFan = baseOpt.fan
+    const parts = [`${baseOpt.name}(${baseOpt.fan}番)`]
+
+    for (const opt of FAN_OVERLAY_OPTIONS) {
+      if (fanOverlay[opt.key]) {
+        totalFan += 1
+        parts.push(`${opt.name}(+1番)`)
+      }
+    }
+
+    if (fanRootCount > 0) {
+      totalFan += fanRootCount
+      parts.push(`根×${fanRootCount}(+${fanRootCount}番)`)
+    }
+
+    const multiplier = Math.pow(2, totalFan)
+    const formula = parts.join(' + ') + ` = ${totalFan}番`
+
+    this.setData({ fanResult: { totalFan, multiplier, formula } })
+  },
+
+  // ===== 战绩海报 =====
+  onGeneratePoster() {
+    wx.showLoading({ title: '生成海报中...', mask: true })
+    const myOpenId = getApp().globalData.openid || ''
+    const db = cloud.getDb()
+
+    // 并行获取所有数据（房间可选，不强制要求活跃房间）
+    Promise.all([
+      db.collection('rooms')
+        .where({ 'members.userId': myOpenId, status: 'active' })
+        .orderBy('updatedAt', 'desc').limit(1).get()
+        .catch(() => ({ data: [] })),
+      db.collection('scoreLogs')
+        .where({ $or: [{ 'fromUser.userId': myOpenId }, { 'toUser.userId': myOpenId }] })
+        .orderBy('createdAt', 'desc').limit(1).get()
+        .catch(() => ({ data: [] }))
+    ]).then(([roomRes, logRes]) => {
+      const rooms = roomRes.data || []
+      const room = rooms.length > 0 ? rooms[0] : null
+      const logs = logRes.data || []
+      const qrTempPath = '/images/poster-qr.jpg'
+
+      // 最近一次牌局得分
+      let recentGame = null
+      if (logs.length > 0) {
+        const log = logs[0]
+        const isFrom = log.fromUser && log.fromUser.userId === myOpenId
+        const score = isFrom ? -log.score : log.score
+        const opponent = isFrom ? log.toUser.nickname : log.fromUser.nickname
+        recentGame = { score, opponent, timeStr: log.timeStr || '' }
+      }
+
+      // 用户数据：优先页面已加载的，否则取默认
+      const stats = this.data.stats || { totalScore: 0, wins: 0, losses: 0, ties: 0, winRate: 0 }
+      const badges = (this.data.badges || []).filter(b => b.unlocked)
+      const userInfo = this.data.userInfo || { nickname: '微信用户', avatarUrl: '' }
+
+      this._posterRoomData = room
+      setTimeout(() => {
+        this._drawPoster({ room, stats, badges, recentGame, qrTempPath, userInfo }).then(tempPath => {
+          wx.hideLoading()
+          this.setData({ showPosterPreview: true, posterTempPath: tempPath })
+        }).catch(err => {
+          wx.hideLoading()
+          console.error('海报生成失败:', err)
+          wx.showToast({ title: '海报生成失败', icon: 'none' })
+        })
+      }, 100)
+    }).catch(err => {
+      wx.hideLoading()
+      console.error('获取数据失败:', err)
+      wx.showToast({ title: '数据加载失败', icon: 'none' })
+    })
+  },
+
+  _drawPoster({ room, stats, badges, recentGame, qrTempPath, userInfo }) {
+    return new Promise((resolve, reject) => {
+      const query = wx.createSelectorQuery()
+      query.select('#posterCanvas').fields({ node: true, size: true }).exec(res => {
+        if (!res || !res[0] || !res[0].node) {
+          reject(new Error('Canvas not found'))
+          return
+        }
+
+        const canvas = res[0].node
+        const ctx = canvas.getContext('2d')
+        const dpr = wx.getSystemInfoSync().pixelRatio || 2
+        const W = 375, H = 600
+        canvas.width = W * dpr
+        canvas.height = H * dpr
+        ctx.scale(dpr, dpr)
+        const P = 28
+
+        // 预加载头像图片（cloud:// URL 需先转为 HTTPS 临时链接）
+        const avatarUrl = userInfo.avatarUrl || ''
+        const loadAvatar = () => new Promise(resImg => {
+          if (!avatarUrl) { resImg(null); return }
+
+          const doLoad = (url) => {
+            const img = canvas.createImage()
+            img.onload = () => resImg(img)
+            img.onerror = () => resImg(null)
+            img.src = url
+          }
+
+          if (avatarUrl.startsWith('cloud://')) {
+            wx.cloud.getTempFileURL({
+              fileList: [avatarUrl],
+              success: r => {
+                const httpsUrl = r.fileList && r.fileList[0] && r.fileList[0].tempFileURL
+                httpsUrl ? doLoad(httpsUrl) : resImg(null)
+              },
+              fail: () => resImg(null)
+            })
+          } else {
+            doLoad(avatarUrl)
+          }
+        })
+
+        loadAvatar().then(avatarImg => {
+          // ===== 1. 白色背景 =====
+          ctx.fillStyle = '#ffffff'
+          ctx.fillRect(0, 0, W, H)
+
+          // ===== 2. 顶部红色细条 =====
+          ctx.fillStyle = '#e53935'
+          ctx.fillRect(0, 0, W, 5)
+
+          // 品牌名（居中）
+          ctx.fillStyle = '#e53935'
+          ctx.font = 'bold 24px sans-serif'
+          ctx.textAlign = 'center'
+          ctx.fillText('胡了没', W / 2, 36)
+          ctx.font = '10px sans-serif'
+          ctx.fillStyle = '#bbb'
+          ctx.fillText('麻将计分助手', W / 2, 52)
+
+          // 头像 + 昵称行
+          const avatarCY = 82
+          const avatarR = 20
+          const nickname = (userInfo.nickname || '微信用户').trim()
+          const nickDisplay = nickname.length > 10 ? nickname.slice(0, 10) + '...' : nickname
+
+          // 先量昵称宽度，整体居中
+          ctx.font = 'bold 15px sans-serif'
+          const nickW = ctx.measureText(nickDisplay).width
+          const totalW = avatarR * 2 + 10 + nickW
+          const startX = (W - totalW) / 2
+          const avatarCX = startX + avatarR
+
+          // 圆形头像
+          ctx.save()
+          ctx.beginPath()
+          ctx.arc(avatarCX, avatarCY, avatarR, 0, Math.PI * 2)
+          ctx.closePath()
+          ctx.clip()
+          if (avatarImg) {
+            ctx.drawImage(avatarImg, avatarCX - avatarR, avatarCY - avatarR, avatarR * 2, avatarR * 2)
+          } else {
+            ctx.fillStyle = '#f5f5f5'
+            ctx.fill()
+            ctx.fillStyle = '#999'
+            ctx.font = 'bold 18px sans-serif'
+            ctx.textAlign = 'center'
+            ctx.textBaseline = 'middle'
+            const initial = (userInfo.nickname || '?').charAt(0)
+            ctx.fillText(initial, avatarCX, avatarCY)
+            ctx.textBaseline = 'alphabetic'
+          }
+          ctx.restore()
+          // 头像边框
+          ctx.beginPath()
+          ctx.arc(avatarCX, avatarCY, avatarR, 0, Math.PI * 2)
+          ctx.strokeStyle = '#eee'
+          ctx.lineWidth = 1
+          ctx.stroke()
+
+          // 昵称
+          ctx.fillStyle = '#333'
+          ctx.font = 'bold 15px sans-serif'
+          ctx.textAlign = 'left'
+          ctx.fillText(nickDisplay, avatarCX + avatarR + 10, avatarCY + 5)
+
+          // ===== 3. 战绩区 =====
+          const totalScore = stats.totalScore || 0
+          const wins = stats.wins || 0
+          const losses = stats.losses || 0
+          const ties = stats.ties || 0
+          const winRate = parseInt(stats.winRate) || 0
+
+          const statsY = 120
+          const colW = (W - P * 2) / 4
+          const cols = [
+            { value: (totalScore >= 0 ? '+' : '') + totalScore, label: '总积分', color: totalScore >= 0 ? '#e53935' : '#2e7d32' },
+            { value: wins, label: '胜', color: '#2e7d32' },
+            { value: losses, label: '负', color: '#e53935' },
+            { value: winRate + '%', label: '胜率', color: '#333' }
+          ]
+          cols.forEach((col, i) => {
+            const cx = P + colW * i + colW / 2
+            ctx.textAlign = 'center'
+            ctx.font = 'bold 22px sans-serif'
+            ctx.fillStyle = col.color
+            ctx.fillText(String(col.value), cx, statsY)
+            ctx.font = '10px sans-serif'
+            ctx.fillStyle = '#999'
+            ctx.fillText(col.label, cx, statsY + 16)
+          })
+          if (ties > 0) {
+            ctx.font = '9px sans-serif'
+            ctx.fillStyle = '#bbb'
+            ctx.textAlign = 'center'
+            ctx.fillText(`(${ties}平)`, P + colW * 3 + colW / 2, statsY + 28)
+          }
+
+          let curY = statsY + 42
+
+          // ===== 4. 成就徽章 =====
+          if (badges.length > 0) {
+            ctx.strokeStyle = '#f0f0f0'
+            ctx.lineWidth = 1
+            ctx.beginPath()
+            ctx.moveTo(P, curY)
+            ctx.lineTo(W - P, curY)
+            ctx.stroke()
+            curY += 14
+
+            ctx.textAlign = 'left'
+            ctx.font = 'bold 12px sans-serif'
+            ctx.fillStyle = '#999'
+            ctx.fillText('成就', P, curY)
+            curY += 18
+
+            let bx = P
+            const maxBadges = Math.min(badges.length, 5)
+            for (let i = 0; i < maxBadges; i++) {
+              const badge = badges[i]
+              const label = `${badge.icon || '🏆'} ${badge.name}`
+              ctx.font = '11px sans-serif'
+              const tw = ctx.measureText(label).width
+              const pillW = tw + 16
+              if (bx + pillW > W - P) { bx = P; curY += 26 }
+              ctx.fillStyle = '#fff8e1'
+              this._roundRect(ctx, bx, curY - 10, pillW, 20, 10)
+              ctx.fill()
+              ctx.fillStyle = '#e65100'
+              ctx.textAlign = 'left'
+              ctx.font = '11px sans-serif'
+              ctx.fillText(label, bx + 8, curY + 4)
+              bx += pillW + 8
+            }
+            curY += 26
+          }
+
+          // ===== 5. 最近牌局 =====
+          ctx.strokeStyle = '#f0f0f0'
+          ctx.beginPath()
+          ctx.moveTo(P, curY)
+          ctx.lineTo(W - P, curY)
+          ctx.stroke()
+          curY += 14
+
+          ctx.textAlign = 'left'
+          ctx.font = 'bold 12px sans-serif'
+          ctx.fillStyle = '#999'
+          ctx.fillText('最近牌局', P, curY)
+          curY += 20
+
+          if (recentGame) {
+            ctx.fillStyle = '#333'
+            ctx.font = '14px sans-serif'
+            const oppName = (recentGame.opponent || '玩家').trim()
+            const oppDisplay = oppName.length > 8 ? oppName.slice(0, 8) + '...' : oppName
+            ctx.textAlign = 'left'
+            ctx.fillText(`vs ${oppDisplay}`, P, curY)
+
+            ctx.textAlign = 'right'
+            ctx.font = 'bold 18px sans-serif'
+            ctx.fillStyle = recentGame.score >= 0 ? '#e53935' : '#2e7d32'
+            ctx.fillText(
+              (recentGame.score >= 0 ? '+' : '') + recentGame.score,
+              W - P, curY + 1
+            )
+
+            if (recentGame.timeStr) {
+              curY += 16
+              ctx.textAlign = 'left'
+              ctx.font = '10px sans-serif'
+              ctx.fillStyle = '#ccc'
+              ctx.fillText(recentGame.timeStr, P, curY)
+            }
+          } else {
+            ctx.fillStyle = '#ddd'
+            ctx.font = '12px sans-serif'
+            ctx.textAlign = 'left'
+            ctx.fillText('暂无牌局记录', P, curY)
+          }
+          curY += 30
+
+          // ===== 6. 二维码 =====
+          const finishPoster = () => {
+            setTimeout(() => {
+              this._exportCanvas(canvas, W, H, dpr).then(resolve).catch(reject)
+            }, 300)
+          }
+
+          if (qrTempPath) {
+            const qrImg = canvas.createImage()
+            qrImg.onload = () => {
+              const qrSize = 210
+              const qrX = (W - qrSize) / 2
+              ctx.drawImage(qrImg, qrX, curY, qrSize, qrSize)
+              ctx.fillStyle = '#999'
+              ctx.font = '12px sans-serif'
+              ctx.textAlign = 'center'
+              ctx.fillText('扫码加入「胡了没」', W / 2, curY + qrSize + 18)
+              finishPoster()
+            }
+            qrImg.onerror = () => {
+              this._drawQrFallback(ctx, W, curY)
+              finishPoster()
+            }
+            qrImg.src = qrTempPath
+          } else {
+            this._drawQrFallback(ctx, W, curY)
+            finishPoster()
+          }
+        })
+      })
+    })
+  },
+
+  _drawQrFallback(ctx, W, curY) {
+    // 无二维码时显示文字提示
+    ctx.fillStyle = '#bbb'
+    ctx.font = '13px sans-serif'
+    ctx.textAlign = 'center'
+    ctx.fillText('搜索「胡了没」小程序加入', W / 2, curY + 20)
+  },
+
+  // 兼容性圆角矩形（替代 ctx.roundRect）
+  _roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath()
+    ctx.moveTo(x + r, y)
+    ctx.lineTo(x + w - r, y)
+    ctx.arcTo(x + w, y, x + w, y + r, r)
+    ctx.lineTo(x + w, y + h - r)
+    ctx.arcTo(x + w, y + h, x + w - r, y + h, r)
+    ctx.lineTo(x + r, y + h)
+    ctx.arcTo(x, y + h, x, y + h - r, r)
+    ctx.lineTo(x, y + r)
+    ctx.arcTo(x, y, x + r, y, r)
+    ctx.closePath()
+  },
+
+  _exportCanvas(canvas, W, H, dpr) {
+    return new Promise((resolve, reject) => {
+      wx.canvasToTempFilePath({
+        canvas,
+        x: 0, y: 0,
+        width: W * dpr, height: H * dpr,
+        destWidth: W * dpr, destHeight: H * dpr,
+        fileType: 'png',
+        quality: 1,
+        success: r => resolve(r.tempFilePath),
+        fail: reject
+      })
+    })
+  },
+
+  onClosePosterPreview() {
+    this.setData({ showPosterPreview: false, posterTempPath: '' })
+  },
+
   // ===== 分享 =====
   onShareAppMessage() {
+    // 海报预览中 → 分享战绩海报
+    if (this.data.showPosterPreview) {
+      const room = this._posterRoomData
+      if (room) {
+        return {
+          title: `我的战绩 - 房间号 ${room.roomCode}`,
+          path: `/pages/room/room?roomCode=${room.roomCode}`,
+          imageUrl: '/images/app-icon.png'
+        }
+      }
+      return {
+        title: '我在「胡了没」的战绩，来看看吧！',
+        path: '/pages/index/index',
+        imageUrl: '/images/app-icon.png'
+      }
+    }
     const stats = this.data.stats || {}
     const userInfo = this.data.userInfo || {}
     return {
@@ -302,6 +890,20 @@ Page({
   },
 
   onShareTimeline() {
+    if (this.data.showPosterPreview) {
+      const room = this._posterRoomData
+      if (room) {
+        return {
+          title: `我的战绩 - 房间号 ${room.roomCode}`,
+          query: `roomCode=${room.roomCode}`,
+          imageUrl: '/images/app-icon.png'
+        }
+      }
+      return {
+        title: '我在「胡了没」的战绩，来看看吧！',
+        imageUrl: '/images/app-icon.png'
+      }
+    }
     const stats = this.data.stats || {}
     const userInfo = this.data.userInfo || {}
     return {

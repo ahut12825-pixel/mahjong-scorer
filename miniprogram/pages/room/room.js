@@ -30,7 +30,17 @@ Page({
   _logWatcher: null,
 
   onLoad(options) {
-    const { roomId, roomCode } = options
+    let { roomId, roomCode } = options
+    // 支持 wxacode.getUnlimited 扫码：scene 参数携带 roomCode
+    if (!roomCode && options.scene) {
+      try {
+        const sceneStr = decodeURIComponent(options.scene)
+        const match = sceneStr.match(/roomCode=(\w+)/)
+        if (match) roomCode = match[1]
+      } catch (e) {
+        console.error('scene 解析失败:', e)
+      }
+    }
     const myOpenId = getApp().globalData.openid || ''
     const sysInfo = wx.getSystemInfoSync()
     this.setData({ roomId, roomCode, myOpenId, statusBarHeight: sysInfo.statusBarHeight || 20 })

@@ -1,7 +1,12 @@
 /* pages/profile/profile.wxss - 我的页面 */
 
 .page-profile {
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.page-scroll {
+  height: 100%;
   background: #f5f5f5;
   padding-bottom: calc(40rpx + env(safe-area-inset-bottom));
 }
@@ -316,11 +321,64 @@
   border-top: 1rpx solid #f0f0f0;
 }
 
+.rule-category {
+  border-bottom: 1rpx solid #f0f0f0;
+}
+
+.rule-category:last-child {
+  border-bottom: none;
+}
+
+.category-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24rpx 24rpx 24rpx 16rpx;
+}
+
+.category-header:active {
+  background: #f9f9f9;
+}
+
+.category-left {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.category-icon {
+  font-size: 32rpx;
+}
+
+.category-name {
+  font-size: 28rpx;
+  color: #333;
+  font-weight: 600;
+}
+
+.category-count {
+  font-size: 20rpx;
+  color: #999;
+  background: #f0f0f0;
+  padding: 2rpx 12rpx;
+  border-radius: 16rpx;
+  margin-left: 4rpx;
+}
+
+.category-arrow {
+  font-size: 28rpx;
+  color: #ccc;
+}
+
+.category-children {
+  background: #fafafa;
+}
+
 .rule-item {
   display: flex;
   align-items: center;
-  padding: 20rpx 24rpx;
-  border-bottom: 1rpx solid #f5f5f5;
+  padding: 20rpx 24rpx 20rpx 56rpx;
+  border-bottom: 1rpx solid #f0f0f0;
   position: relative;
 }
 
@@ -731,6 +789,515 @@
   background: #e53935;
   color: #fff;
   font-weight: bold;
+}
+
+/* ===== 掷骰子弹窗 ===== */
+.dice-modal {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  z-index: 1001;
+  display: flex;
+  align-items: flex-end;
+}
+
+.dice-body {
+  width: 100%;
+  background: #fff;
+  border-radius: 28rpx 28rpx 0 0;
+  padding: 0 0 calc(30rpx + env(safe-area-inset-bottom));
+  position: relative;
+  z-index: 1002;
+}
+
+.dice-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 30rpx 32rpx 20rpx;
+  border-bottom: 1rpx solid #f0f0f0;
+}
+
+.dice-title {
+  font-size: 34rpx;
+  font-weight: bold;
+  color: #333;
+}
+
+.dice-close {
+  font-size: 48rpx;
+  color: #999;
+  line-height: 1;
+  padding: 8rpx;
+}
+
+.dice-area {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 60rpx;
+  padding: 60rpx 0 30rpx;
+}
+
+.dice-face {
+  width: 160rpx;
+  height: 160rpx;
+  background: #fff;
+  border-radius: 20rpx;
+  box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.12);
+  border: 2rpx solid #e0e0e0;
+  padding: 16rpx;
+  box-sizing: border-box;
+}
+
+.dice-rolling {
+  animation: diceShake 0.15s infinite alternate;
+}
+
+@keyframes diceShake {
+  0%   { transform: rotate(-8deg) scale(1.05); }
+  50%  { transform: rotate(5deg) scale(0.95); }
+  100% { transform: rotate(-3deg) scale(1.02); }
+}
+
+.dice-grid {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.dice-cell {
+  width: 33.33%;
+  height: 33.33%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dice-dot {
+  width: 22rpx;
+  height: 22rpx;
+  border-radius: 50%;
+  background: #333;
+}
+
+.dice-result {
+  text-align: center;
+  padding: 0 0 30rpx;
+}
+
+.dice-result-text {
+  font-size: 36rpx;
+  font-weight: bold;
+  color: #e53935;
+}
+
+.dice-footer {
+  padding: 0 32rpx;
+}
+
+.dice-roll-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #e53935;
+  color: #fff;
+  padding: 26rpx 0;
+  border-radius: 44rpx;
+  font-size: 30rpx;
+  font-weight: bold;
+}
+
+.dice-roll-btn:active {
+  background: #c62828;
+}
+
+.dice-roll-btn.btn-disabled {
+  background: #ccc;
+}
+
+/* ===== 番数计算器弹窗 ===== */
+.fan-modal {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  z-index: 1001;
+  display: flex;
+  align-items: flex-end;
+}
+
+.fan-body {
+  width: 100%;
+  background: #fff;
+  border-radius: 28rpx 28rpx 0 0;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  z-index: 1002;
+}
+
+.fan-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 30rpx 32rpx 20rpx;
+  border-bottom: 1rpx solid #f0f0f0;
+}
+
+.fan-title {
+  font-size: 34rpx;
+  font-weight: bold;
+  color: #333;
+}
+
+.fan-close {
+  font-size: 48rpx;
+  color: #999;
+  line-height: 1;
+  padding: 8rpx;
+}
+
+.fan-scroll {
+  flex: 1;
+  max-height: 55vh;
+  padding: 0 32rpx;
+}
+
+.fan-sections {
+  padding: 24rpx 0;
+}
+
+.fan-section {
+  margin-bottom: 28rpx;
+}
+
+.fan-section:last-child {
+  margin-bottom: 0;
+}
+
+.fan-section-title {
+  font-size: 28rpx;
+  font-weight: bold;
+  color: #e53935;
+  margin-bottom: 16rpx;
+  padding-left: 16rpx;
+  border-left: 6rpx solid #e53935;
+}
+
+.fan-chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+}
+
+.fan-chip {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  padding: 14rpx 20rpx;
+  background: #f5f5f5;
+  border-radius: 12rpx;
+  font-size: 24rpx;
+  color: #333;
+  border: 2rpx solid transparent;
+}
+
+.fan-chip.chip-active {
+  background: #fff3f3;
+  border-color: #e53935;
+  color: #e53935;
+}
+
+.fan-chip.chip-checked {
+  background: #fff3f3;
+  border-color: #e53935;
+  color: #e53935;
+}
+
+.fan-chip-wide {
+  min-width: 200rpx;
+  justify-content: space-between;
+}
+
+.chip-name {
+  font-size: 24rpx;
+}
+
+.chip-fan {
+  font-size: 20rpx;
+  color: #999;
+}
+
+.chip-active .chip-fan {
+  color: #e53935;
+}
+
+.chip-check {
+  font-size: 22rpx;
+  font-weight: bold;
+  width: 28rpx;
+  text-align: center;
+}
+
+.fan-root-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20rpx 0 0;
+  margin-top: 12rpx;
+  border-top: 1rpx solid #f0f0f0;
+}
+
+.fan-root-label {
+  font-size: 24rpx;
+  color: #666;
+}
+
+.fan-root-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+}
+
+.fan-root-btn {
+  width: 52rpx;
+  height: 52rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f5f5f5;
+  border-radius: 50%;
+  font-size: 30rpx;
+  color: #333;
+}
+
+.fan-root-btn:active {
+  background: #e0e0e0;
+}
+
+.fan-root-btn.btn-off {
+  color: #ccc;
+}
+
+.fan-root-value {
+  font-size: 34rpx;
+  font-weight: bold;
+  color: #333;
+  min-width: 40rpx;
+  text-align: center;
+}
+
+/* 结果栏 */
+.fan-result-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20rpx 32rpx calc(20rpx + env(safe-area-inset-bottom));
+  border-top: 1rpx solid #f0f0f0;
+  background: #fafafa;
+}
+
+.fan-result-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.fan-result-formula {
+  display: block;
+  font-size: 22rpx;
+  color: #999;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fan-result-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12rpx;
+  margin-top: 6rpx;
+}
+
+.fan-result-total {
+  font-size: 38rpx;
+  font-weight: bold;
+  color: #e53935;
+}
+
+.fan-result-multiplier {
+  font-size: 26rpx;
+  color: #e65100;
+  font-weight: 500;
+}
+
+.fan-reset-btn {
+  padding: 14rpx 28rpx;
+  background: #f5f5f5;
+  border-radius: 24rpx;
+  font-size: 26rpx;
+  color: #666;
+  flex-shrink: 0;
+  margin-left: 16rpx;
+}
+
+.fan-reset-btn:active {
+  background: #e0e0e0;
+}
+
+/* ===== 战绩海报弹窗 ===== */
+.poster-modal {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  z-index: 1002;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.poster-card {
+  position: relative;
+  width: 620rpx;
+  max-height: 85vh;
+  background: #fff;
+  border-radius: 28rpx;
+  overflow: hidden;
+  z-index: 1003;
+  box-shadow: 0 12rpx 40rpx rgba(0,0,0,0.2);
+}
+
+.poster-scroll {
+  height: 100%;
+  width: 100%;
+}
+
+.poster-frame {
+  width: 100%;
+  padding: 14rpx 28rpx 0;
+  box-sizing: border-box;
+}
+
+.poster-img {
+  width: 100%;
+  display: block;
+  border-radius: 16rpx;
+  box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.08);
+  border: 1rpx solid #eee;
+}
+
+.poster-share-area {
+  width: 100%;
+  padding: 6rpx 40rpx 8rpx;
+  box-sizing: border-box;
+}
+
+.poster-share-row {
+  width: 100%;
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 60rpx;
+}
+
+.share-icon-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 160rpx;
+  padding-bottom: 12rpx;
+}
+
+.share-icon-img {
+  width: 120rpx;
+  height: 120rpx;
+  border-radius: 20rpx;
+  flex-shrink: 0;
+}
+
+.share-icon-moments {
+  width: 120rpx;
+  height: 120rpx;
+}
+
+.share-icon-label {
+  display: block;
+  font-size: 24rpx;
+  color: #333;
+  line-height: 1.4;
+  margin-top: 4rpx;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.share-btn-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  border: none;
+  padding: 0;
+  margin: 0;
+  background: none;
+  line-height: normal;
+}
+
+.share-btn-overlay::after {
+  display: none;
+}
+
+.poster-share-icon-btn,
+.poster-share-friends-btn,
+.poster-share-moments-btn {
+  display: none;
+}
+
+.poster-share-friends-btn::after,
+.poster-share-moments-btn::after {
+  display: none;
+}
+
+.poster-share-friends-btn {
+  background: #07c160;
+  color: #fff;
+}
+
+.poster-share-friends-btn:active {
+  background: #06ad56;
+}
+
+.poster-share-moments-btn {
+  background: #f5f5f5;
+  color: #333;
+}
+
+.poster-share-moments-btn:active {
+  background: #e8e8e8;
+}
+
+.share-btn-icon {
+  font-size: 26rpx;
+}
+
+.poster-share-tip {
+  font-size: 22rpx;
+  color: #bbb;
+  margin-top: 4rpx;
+}
+
+.poster-dismiss {
+  font-size: 26rpx;
+  color: #999;
+  padding: 16rpx 32rpx 60rpx;
+  text-align: center;
+}
+
+.poster-dismiss:active {
+  color: #666;
 }
 
 /* 阻止冒泡 */
