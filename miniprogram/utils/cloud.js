@@ -88,17 +88,6 @@ function getDb() {
 }
 
 /**
- * 搜索附近棋牌室
- * @param {number} latitude - 纬度
- * @param {number} longitude - 经度
- * @param {string} keyword - 搜索关键词（默认"棋牌室"）
- * @param {number} page - 页码
- */
-function searchNearby(latitude, longitude, keyword, page) {
-  return callCloud('searchNearby', { latitude, longitude, keyword, page })
-}
-
-/**
  * 解锁成就徽章
  * @param {string[]} achievementIds - 要解锁的成就ID列表
  */
@@ -140,7 +129,6 @@ module.exports = {
   getUserStats,
   updateNickname,
   updateProfile,
-  searchNearby,
   unlockAchievement,
   getRuleTemplates,
   saveRuleTemplate,

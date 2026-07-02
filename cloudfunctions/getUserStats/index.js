@@ -49,8 +49,8 @@ exports.main = async (event, context) => {
     // friendRank 在无好友系统时等同于 globalRank
     const friendRank = globalRank
 
-    // 自动归档：超过 8 小时无操作的活跃房间自动归档
-    const AUTO_ARCHIVE_MS = 8 * 60 * 60 * 1000
+    // 自动归档：超过 10 分钟无操作的活跃房间自动归档（测试用）
+    const AUTO_ARCHIVE_MS = 10 * 60 * 1000
     const now = Date.now()
     const staleActiveRooms = roomsRes.data.filter(r => {
       if (r.status !== 'active') return false
@@ -60,8 +60,9 @@ exports.main = async (event, context) => {
 
     // 批量归档过期房间
     if (staleActiveRooms.length > 0) {
-      const archivePromises = staleActiveRooms.map(r =>
-        db.collection('rooms').doc(r._id).update({
+      const archivePromises = staleActiveRooms.map(async r => {
+        // 归档房间
+        await db.collection('rooms').doc(r._id).update({
           data: {
             status: 'archived',
             archivedAt: db.serverDate(),
@@ -69,7 +70,21 @@ exports.main = async (event, context) => {
             updatedAt: db.serverDate()
           }
         })
-      )
+
+        // 更新每个成员的胜负统计
+        const members = r.members || []
+        const statsUpdates = members.map(m => {
+          const score = m.score || 0
+          const update = { games: db.command.inc(1) }
+          if (score > 0) {
+            update.wins = db.command.inc(1)
+          } else if (score < 0) {
+            update.losses = db.command.inc(1)
+          }
+          return db.collection('users').where({ _id: m.userId }).update({ data: update })
+        })
+        await Promise.all(statsUpdates)
+      })
       await Promise.all(archivePromises)
     }
 
@@ -86,6 +101,34 @@ exports.main = async (event, context) => {
           avatarUrl: m.avatarUrl
         })) : [],
         updatedAt: r.updatedAt
+      }))
+
+    // 提取最近 48 小时内被自动归档的房间（用于通知）
+    // 注意：staleActiveRooms 在本函数中被懒归档，但 roomsRes.data 中 status 仍为 active
+    // 因此需同时匹配 staleIds 中的房间
+    const ARCHIVE_NOTIFY_MS = 48 * 60 * 60 * 1000
+    const recentlyArchived = roomsRes.data
+      .filter(r => {
+        // 已被之前归档过的房间
+        if (r.status === 'archived' && r.archivedReason === 'auto_timeout' && r.archivedAt) {
+          const archivedTime = new Date(r.archivedAt).getTime()
+          return (now - archivedTime) < ARCHIVE_NOTIFY_MS
+        }
+        // 本次懒归档的房间（status 仍为 active 但在 staleIds 中）
+        if (staleIds.has(r._id)) return true
+        return false
+      })
+      .map(r => ({
+        roomId: r._id,
+        roomCode: r.roomCode,
+        members: r.members ? r.members.map(m => ({
+          userId: m.userId,
+          nickname: m.nickname,
+          score: m.score || 0
+        })) : [],
+        createdAt: r.createdAt,
+        archivedAt: r.archivedAt || new Date(now),
+        ruleTemplateId: r.ruleTemplateId || ''
       }))
 
     return {
@@ -106,6 +149,7 @@ exports.main = async (event, context) => {
         activeDays: user.activeDays || 0,
         achievements: user.achievements || [],
         activeRooms,
+        recentlyArchived,
         history: historyRes.data,
         rooms: roomsRes.data
       }

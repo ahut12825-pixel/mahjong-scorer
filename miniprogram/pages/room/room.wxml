@@ -139,7 +139,6 @@
     target="{{targetMember}}"
     from-user="{{myInfo}}"
     room-id="{{roomId}}"
-    quick-scores="{{roomData.quickScores || [10, 50, 100]}}"
     bind:close="onCloseScoreModal"
     bind:done="onScoreDone"
   />

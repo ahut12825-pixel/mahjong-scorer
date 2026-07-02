@@ -89,22 +89,12 @@
   z-index: 1;
 }
 
-.brand-badge {
-  width: 80rpx;
-  height: 80rpx;
-  background: rgba(255,255,255,0.2);
+.brand-badge-img {
+  width: 88rpx;
+  height: 88rpx;
   border-radius: 20rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   margin-bottom: 16rpx;
-  border: 2rpx solid rgba(255,255,255,0.3);
-}
-
-.badge-icon {
-  font-size: 40rpx;
-  color: #fff;
-  font-weight: bold;
+  box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.15);
 }
 
 .brand-name {
@@ -762,6 +752,354 @@
 }
 
 .picker-cancel text {
+  font-size: 28rpx;
+  color: #999;
+}
+
+/* ===== 归档通知卡片 ===== */
+.archive-notify {
+  margin: 16rpx 30rpx 0;
+}
+
+.archive-notify-card {
+  background: linear-gradient(135deg, #fff3e0 0%, #ffe0b2 100%);
+  border-radius: 16rpx;
+  padding: 20rpx 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  border: 2rpx solid #ffcc80;
+  box-shadow: 0 4rpx 16rpx rgba(255, 152, 0, 0.15);
+}
+
+.archive-notify-left {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  flex: 1;
+  min-width: 0;
+}
+
+.archive-notify-icon {
+  width: 56rpx;
+  height: 56rpx;
+  background: rgba(255, 152, 0, 0.15);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.archive-notify-icon text {
+  font-size: 28rpx;
+}
+
+.archive-notify-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  min-width: 0;
+}
+
+.archive-notify-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #e65100;
+}
+
+.archive-notify-sub {
+  font-size: 22rpx;
+  color: #bf360c;
+  opacity: 0.7;
+}
+
+.archive-notify-actions {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  flex-shrink: 0;
+}
+
+.archive-btn-view {
+  background: #ff9800;
+  color: #fff;
+  font-size: 24rpx;
+  font-weight: 600;
+  padding: 12rpx 24rpx;
+  border-radius: 30rpx;
+  box-shadow: 0 4rpx 12rpx rgba(255, 152, 0, 0.3);
+  word-break: keep-all;
+  white-space: nowrap;
+}
+
+.archive-btn-view:active {
+  opacity: 0.8;
+}
+
+.archive-btn-dismiss {
+  font-size: 24rpx;
+  color: #bf360c;
+  padding: 12rpx 16rpx;
+  word-break: keep-all;
+  white-space: nowrap;
+  opacity: 0.7;
+}
+
+.archive-btn-dismiss:active {
+  opacity: 1;
+}
+
+/* ===== 结算报告弹窗 ===== */
+.settlement-modal {
+  width: 88%;
+  max-width: 660rpx;
+  background: #fff;
+  border-radius: 24rpx;
+  padding: 36rpx 30rpx;
+  padding-bottom: calc(30rpx + env(safe-area-inset-bottom));
+}
+
+.settlement-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10rpx;
+  margin-bottom: 24rpx;
+}
+
+.settlement-badge {
+  width: 72rpx;
+  height: 72rpx;
+  background: #fff3e0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4rpx;
+}
+
+.settlement-badge text {
+  font-size: 36rpx;
+}
+
+.settlement-title {
+  font-size: 36rpx;
+  font-weight: bold;
+  color: #333;
+}
+
+.settlement-code {
+  font-size: 26rpx;
+  color: #999;
+  letter-spacing: 4rpx;
+}
+
+.settlement-time {
+  display: flex;
+  justify-content: space-between;
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid #f0f0f0;
+  margin-bottom: 16rpx;
+}
+
+.settlement-time text {
+  font-size: 22rpx;
+  color: #999;
+}
+
+.settlement-board {
+  margin-bottom: 20rpx;
+}
+
+.settlement-row {
+  display: flex;
+  align-items: center;
+  padding: 20rpx 16rpx;
+  border-bottom: 1rpx solid #f5f5f5;
+  gap: 16rpx;
+}
+
+.settlement-row:last-child {
+  border-bottom: none;
+}
+
+.settlement-row.row-winner {
+  background: linear-gradient(90deg, #fff8e1 0%, #fff 100%);
+  border-radius: 12rpx;
+  border-bottom: none;
+  margin-bottom: 4rpx;
+}
+
+.settlement-rank {
+  width: 48rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.rank-crown {
+  font-size: 32rpx;
+}
+
+.rank-num {
+  font-size: 28rpx;
+  color: #999;
+  font-weight: 500;
+}
+
+.settlement-name {
+  flex: 1;
+  font-size: 30rpx;
+  color: #333;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settlement-score-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  flex-shrink: 0;
+}
+
+.settlement-score {
+  font-size: 34rpx;
+  font-weight: bold;
+  word-break: keep-all;
+  white-space: nowrap;
+}
+
+.settlement-score.s-pos {
+  color: #e53935;
+}
+
+.settlement-score.s-neg {
+  color: #4caf50;
+}
+
+.winner-tag {
+  font-size: 20rpx;
+  background: #ff9800;
+  color: #fff;
+  padding: 4rpx 10rpx;
+  border-radius: 8rpx;
+  font-weight: 500;
+  word-break: keep-all;
+  white-space: nowrap;
+}
+
+.settlement-footer {
+  text-align: center;
+  padding: 16rpx 0;
+}
+
+.settlement-hint {
+  font-size: 22rpx;
+  color: #bbb;
+}
+
+.settlement-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 20rpx;
+  background: linear-gradient(135deg, #e53935 0%, #c62828 100%);
+  border-radius: 40rpx;
+  padding: 20rpx;
+  box-shadow: 0 4rpx 16rpx rgba(229, 57, 53, 0.3);
+}
+
+.settlement-close text {
+  font-size: 30rpx;
+  color: #fff;
+  font-weight: 600;
+}
+
+.settlement-close:active {
+  opacity: 0.85;
+}
+
+/* ===== 结算列表弹窗 ===== */
+.settlement-list-modal {
+  width: 85%;
+  max-width: 640rpx;
+  background: #fff;
+  border-radius: 24rpx;
+  padding: 30rpx;
+  padding-bottom: calc(30rpx + env(safe-area-inset-bottom));
+}
+
+.settlement-list-title {
+  font-size: 34rpx;
+  font-weight: bold;
+  color: #333;
+  text-align: center;
+  margin-bottom: 8rpx;
+}
+
+.settlement-list-hint {
+  font-size: 24rpx;
+  color: #999;
+  text-align: center;
+  margin-bottom: 24rpx;
+}
+
+.settlement-list-scroll {
+  max-height: 480rpx;
+  margin-bottom: 20rpx;
+}
+
+.settlement-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24rpx 16rpx;
+  border-bottom: 1rpx solid #f0f0f0;
+}
+
+.settlement-list-item:active {
+  background: #f5f5f5;
+}
+
+.sl-item-left {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.sl-item-code {
+  font-size: 32rpx;
+  font-weight: bold;
+  color: #e53935;
+  letter-spacing: 4rpx;
+}
+
+.sl-item-info {
+  font-size: 24rpx;
+  color: #999;
+}
+
+.sl-item-arrow {
+  flex-shrink: 0;
+}
+
+.sl-item-arrow text {
+  font-size: 36rpx;
+  color: #ccc;
+}
+
+.settlement-list-cancel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20rpx;
+}
+
+.settlement-list-cancel text {
   font-size: 28rpx;
   color: #999;
 }

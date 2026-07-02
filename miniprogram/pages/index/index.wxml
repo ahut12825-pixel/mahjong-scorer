@@ -20,9 +20,7 @@
 
     <!-- 品牌标识 -->
     <view class="brand-area">
-      <view class="brand-badge">
-        <text class="badge-icon">分</text>
-      </view>
+      <image class="brand-badge-img" src="/images/app-icon.png" mode="aspectFit" />
       <text class="brand-name">胡了没</text>
       <text class="brand-desc">亲朋好友面对面打牌的计分工具</text>
     </view>
@@ -71,6 +69,25 @@
     </view>
     <view class="disclaimer-box">
       <text class="disclaimer-text">本工具仅供娱乐记账使用，不涉及任何真实资金往来</text>
+    </view>
+  </view>
+
+  <!-- 归档通知卡片 -->
+  <view class="archive-notify" wx:if="{{archiveNotify && archiveRooms.length > 0}}">
+    <view class="archive-notify-card">
+      <view class="archive-notify-left">
+        <view class="archive-notify-icon">
+          <text>📋</text>
+        </view>
+        <view class="archive-notify-info">
+          <text class="archive-notify-title">{{archiveRooms.length}} 个牌局已自动结束</text>
+          <text class="archive-notify-sub">超时未操作，系统已自动归档</text>
+        </view>
+      </view>
+      <view class="archive-notify-actions">
+        <view class="archive-btn-view" bindtap="onViewSettlement">查看报告</view>
+        <view class="archive-btn-dismiss" bindtap="onDismissArchiveNotify">忽略</view>
+      </view>
     </view>
   </view>
 
@@ -173,6 +190,83 @@
         <text>新开一局</text>
       </view>
       <view class="picker-cancel" bindtap="onCloseRoomPicker">
+        <text>取消</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 结算报告弹窗 -->
+  <view class="mask" wx:if="{{showSettlement && settlementRoom}}" bindtap="onCloseSettlement">
+    <view class="settlement-modal" catchtap="">
+      <view class="settlement-header">
+        <view class="settlement-badge">
+          <text>📊</text>
+        </view>
+        <text class="settlement-title">结算报告</text>
+        <text class="settlement-code">房间 {{settlementRoom.roomCode}}</text>
+      </view>
+
+      <view class="settlement-time">
+        <text>创建：{{settlementRoom._createdAtStr}}</text>
+        <text>结束：{{settlementRoom._archivedAtStr}}</text>
+      </view>
+
+      <!-- 排行榜 -->
+      <view class="settlement-board">
+        <view
+          class="settlement-row {{index === 0 ? 'row-winner' : ''}}"
+          wx:for="{{settlementRoom._sortedMembers}}"
+          wx:key="userId"
+        >
+          <view class="settlement-rank">
+            <text wx:if="{{index === 0}}" class="rank-crown">🏆</text>
+            <text wx:elif="{{index === 1}}" class="rank-num">2</text>
+            <text wx:elif="{{index === 2}}" class="rank-num">3</text>
+            <text wx:else class="rank-num">{{index + 1}}</text>
+          </view>
+          <text class="settlement-name">{{item.nickname}}</text>
+          <view class="settlement-score-wrap">
+            <text class="settlement-score {{item.score >= 0 ? 's-pos' : 's-neg'}}">
+              {{item.score > 0 ? '+' : ''}}{{item.score}}
+            </text>
+            <text wx:if="{{index === 0}}" class="winner-tag">赢家</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="settlement-footer">
+        <text class="settlement-hint">因超时未操作，系统已自动结束此牌局</text>
+      </view>
+
+      <view class="settlement-close" bindtap="onCloseSettlement">
+        <text>知道了</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 归档房间选择列表 -->
+  <view class="mask" wx:if="{{showSettlementList}}" bindtap="onCloseSettlementList">
+    <view class="settlement-list-modal" catchtap="">
+      <view class="settlement-list-title">选择要查看的牌局</view>
+      <view class="settlement-list-hint">以下牌局已被自动结束</view>
+      <scroll-view scroll-y class="settlement-list-scroll">
+        <view
+          class="settlement-list-item"
+          wx:for="{{archiveRooms}}"
+          wx:key="roomId"
+          bindtap="onSelectSettlementRoom"
+          data-index="{{index}}"
+        >
+          <view class="sl-item-left">
+            <text class="sl-item-code">{{item.roomCode}}</text>
+            <text class="sl-item-info">{{item.members.length}}人</text>
+          </view>
+          <view class="sl-item-arrow">
+            <text>›</text>
+          </view>
+        </view>
+      </scroll-view>
+      <view class="settlement-list-cancel" bindtap="onCloseSettlementList">
         <text>取消</text>
       </view>
     </view>

@@ -18,10 +18,6 @@ Component({
     roomId: {
       type: String,
       value: ''
-    },
-    quickScores: {
-      type: Array,
-      value: [10, 50, 100]
     }
   },
 
@@ -31,12 +27,6 @@ Component({
   },
 
   methods: {
-    // 快捷分数按钮：直接设置输入值（不拼接）
-    onQuickScore(e) {
-      const val = String(e.currentTarget.dataset.value)
-      this.setData({ inputValue: val })
-    },
-
     // 数字键盘输入（逐字符拼接）
     onKeyTap(e) {
       const key = e.currentTarget.dataset.key

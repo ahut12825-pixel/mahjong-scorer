@@ -5,8 +5,8 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
 const db = cloud.database()
 const _ = db.command
 
-// 自动归档超时时间：8 小时
-const AUTO_ARCHIVE_MS = 8 * 60 * 60 * 1000
+// 自动归档超时时间：10 分钟（测试用）
+const AUTO_ARCHIVE_MS = 10 * 60 * 1000
 
 // 单次批量处理上限，防止云函数超时
 const BATCH_LIMIT = 100
@@ -62,6 +62,20 @@ exports.main = async (event, context) => {
             updatedAt: db.serverDate()
           }
         })
+
+        // 更新每个成员的胜负统计
+        const members = room.members || []
+        const statsUpdates = members.map(m => {
+          const score = m.score || 0
+          const update = { games: _.inc(1) }
+          if (score > 0) {
+            update.wins = _.inc(1)
+          } else if (score < 0) {
+            update.losses = _.inc(1)
+          }
+          return db.collection('users').where({ _id: m.userId }).update({ data: update })
+        })
+        await Promise.all(statsUpdates)
 
         // 写归档审计日志
         const time = new Date()

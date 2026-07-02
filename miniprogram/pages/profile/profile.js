@@ -239,25 +239,12 @@ Page({
     wx.showToast({ title: `已选: ${name}`, icon: 'none' })
   },
 
-  // ===== 附近棋牌室 =====
+  // ===== 附近棋牌室（高德地图） =====
   onToggleNearby() {
     if (this.data.nearbyLoading) return
 
-    // 已加载则切换展开/收起
     if (this.data.nearbyLoaded) {
       this.setData({ nearbyShow: !this.data.nearbyShow })
-      return
-    }
-
-    // 检查缓存
-    const cached = nearby.getCache()
-    if (cached) {
-      this.setData({
-        nearbyLoading: false,
-        nearbyLoaded: true,
-        nearbyShow: true,
-        nearbyPlaces: cached.places || []
-      })
       return
     }
 

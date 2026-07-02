@@ -75,37 +75,6 @@
   font-weight: normal;
 }
 
-/* 快捷分数 */
-.quick-scores {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 16rpx;
-  margin-bottom: 30rpx;
-}
-
-.quick-item {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 12rpx 28rpx;
-  background: #ffebee;
-  border-radius: 24rpx;
-  border: 1rpx solid #ffcdd2;
-  word-break: keep-all;
-  white-space: nowrap;
-}
-
-.quick-item:active {
-  background: #ffcdd2;
-}
-
-.quick-item text {
-  font-size: 28rpx;
-  color: #e53935;
-  font-weight: bold;
-}
-
 /* 数字键盘 */
 .keyboard {
   margin-bottom: 30rpx;

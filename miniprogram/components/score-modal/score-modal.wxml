@@ -18,14 +18,6 @@
       </text>
     </view>
 
-    <!-- 快捷分数（动态，跟随地方玩法模板） -->
-    <view class="quick-scores">
-      <view class="quick-item" wx:for="{{quickScores}}" wx:key="*this"
-        bindtap="onQuickScore" data-value="{{item}}">
-        <text>+{{item}}</text>
-      </view>
-    </view>
-
     <!-- 数字键盘 -->
     <view class="keyboard">
       <view class="kb-row">

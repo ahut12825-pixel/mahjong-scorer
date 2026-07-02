@@ -1,72 +1,118 @@
-// utils/nearby.js - 附近棋牌室搜索逻辑（含缓存）
+// utils/nearby.js - 附近棋牌室搜索逻辑（高德地图 API）
 
-const cloud = require('./cloud')
+// ====== 高德地图 Web 服务 Key ======
+// 请替换为你自己的 Key：https://console.amap.com → 应用管理 → 创建应用 → 添加 Key（服务平台选 Web服务）
+const AMAP_KEY = 'aa2db61be81626e317d926c3d48948f7'
+// ====================================
 
-const CACHE_KEY = 'nearby_cache'
-const CACHE_TTL = 30 * 60 * 1000 // 30 分钟缓存有效期
+const SEARCH_KEYWORDS = ['棋牌室', '麻将馆', '棋牌']
+const RADIUS = 3000 // 搜索半径 3 公里
+const PAGE_SIZE = 25
+
+// 排除关键词（过滤咖啡店、酒吧等非棋牌场所）
+const EXCLUDE_KEYWORDS = [
+  '咖啡', 'coffee', '酒吧', '网吧', '网咖',
+  '健身', '美容', '美发', 'spa', '足浴',
+  '餐饮', '餐厅', '饭店', '酒店', '旅馆', '宾馆',
+  '药店', '医院', '超市', '商场',
+  '台球', '桌球', 'ps5', 'ps4', '桌游', '剧本杀', '密室',
+  '私影', '影院', '电影', 'ktv', '卡拉ok',
+  '茶业', '茶叶', '茗茶', '奶茶'
+]
+
+// 必须包含的正向关键词
+const INCLUDE_KEYWORDS = ['棋牌', '麻将', '牌室', '棋社', '牌馆']
 
 /**
- * 读取缓存的搜索结果
- * @returns {object|null} { timestamp, places } 或 null
+ * 判断地点是否相关：必须包含正向关键词，且不命中排除词
  */
-function getCache() {
-  try {
-    const cached = wx.getStorageSync(CACHE_KEY)
-    if (cached && cached.timestamp && (Date.now() - cached.timestamp < CACHE_TTL)) {
-      return cached
-    }
-  } catch (e) { /* 缓存读取失败 */ }
-  return null
+function isRelevant(poi) {
+  const text = ((poi.name || '') + (poi.type || '')).toLowerCase()
+  const included = INCLUDE_KEYWORDS.some(kw => text.includes(kw))
+  const excluded = EXCLUDE_KEYWORDS.some(kw => text.includes(kw.toLowerCase()))
+  return included && !excluded
 }
 
 /**
- * 写入搜索结果缓存
- * @param {Array} places - 地点列表
+ * 单次高德 POI 搜索
  */
-function setCache(places) {
-  try {
-    wx.setStorageSync(CACHE_KEY, {
-      timestamp: Date.now(),
-      places: places
+function amapSearch(keyword, lat, lng, page) {
+  return new Promise((resolve, reject) => {
+    wx.request({
+      url: 'https://restapi.amap.com/v3/place/around',
+      data: {
+        key: AMAP_KEY,
+        location: `${lng},${lat}`,
+        keywords: keyword,
+        radius: RADIUS,
+        offset: PAGE_SIZE,
+        page: page || 1,
+        sortrule: 'distance',
+        extensions: 'all'
+      },
+      success: (res) => {
+        if (res.data && res.data.status === '1') {
+          resolve(res.data.pois || [])
+        } else {
+          resolve([])
+        }
+      },
+      fail: () => resolve([])
     })
-  } catch (e) { /* 缓存写入失败不影响使用 */ }
+  })
 }
 
 /**
- * 清除搜索结果缓存
+ * 多关键词并行搜索 + 去重 + 过滤
  */
-function clearCache() {
-  try {
-    wx.removeStorageSync(CACHE_KEY)
-  } catch (e) {}
-}
-
-/**
- * 请求定位并搜索附近棋牌室
- * @returns {Promise<Array>} 地点列表
- */
-function searchNearby() {
+function searchNearby(lat, lng) {
   return new Promise((resolve, reject) => {
     wx.getLocation({
-      type: 'wgs84',
+      type: 'gcj02',
+      altitude: false,
+      highAccuracyExpireTime: 3000,
       success: (locRes) => {
-        cloud.searchNearby(locRes.latitude, locRes.longitude)
-          .then(res => {
-            if (res.code === 0) {
-              const places = res.data.places || []
-              setCache(places)
-              resolve(places)
-            } else {
-              reject(new Error(res.message || '地图搜索失败'))
+        const useLat = lat || locRes.latitude
+        const useLng = lng || locRes.longitude
+        console.log('[Nearby] 定位坐标:', useLat, useLng)
+
+        Promise.all(SEARCH_KEYWORDS.map(kw => amapSearch(kw, useLat, useLng, 1)))
+          .then(results => {
+            // 合并去重
+            const seenIds = new Set()
+            const allPois = []
+            for (const pois of results) {
+              for (const poi of pois) {
+                if (seenIds.has(poi.id)) continue
+                seenIds.add(poi.id)
+                allPois.push(poi)
+              }
             }
+
+            // 过滤 + 格式化
+            const places = allPois
+              .filter(isRelevant)
+              .map(poi => {
+                const dist = poi.distance ? parseInt(poi.distance) : 0
+                return {
+                id: poi.id,
+                name: poi.name,
+                address: poi.address || '',
+                phone: poi.tel || '',
+                distance: dist,
+                distanceText: dist >= 1000 ? (dist / 1000).toFixed(1) + 'km' : dist + 'm',
+                latitude: poi.location ? parseFloat(poi.location.split(',')[1]) : 0,
+                longitude: poi.location ? parseFloat(poi.location.split(',')[0]) : 0,
+                rating: poi.biz_ext && poi.biz_ext.rating ? parseFloat(poi.biz_ext.rating) : 0,
+                category: poi.type || ''
+              }
+              })
+              .sort((a, b) => a.distance - b.distance)
+
+            resolve(places)
           })
           .catch(err => {
-            const msg = (err.errMsg || err.message || '')
-            if (msg.includes('not exist') || msg.includes('not found')) {
-              reject(new Error('搜索功能未部署'))
-            } else {
-              reject(new Error('搜索失败，请重试'))
-            }
+            reject(new Error('搜索失败，请重试'))
           })
       },
       fail: (err) => {
@@ -84,7 +130,6 @@ function searchNearby() {
 
 /**
  * 拨打地点电话
- * @param {string} phone - 电话号码
  */
 function callPlace(phone) {
   if (phone) {
@@ -94,7 +139,6 @@ function callPlace(phone) {
 
 /**
  * 导航到地点
- * @param {object} place - { lat, lng, name, addr }
  */
 function navToPlace(place) {
   wx.openLocation({
@@ -107,9 +151,6 @@ function navToPlace(place) {
 }
 
 module.exports = {
-  getCache,
-  setCache,
-  clearCache,
   searchNearby,
   callPlace,
   navToPlace

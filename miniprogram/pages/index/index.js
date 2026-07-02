@@ -20,6 +20,12 @@ Page({
     showProfile: false,
     showRoomPicker: false,
     pickerRooms: [],
+    // 归档通知 & 结算报告
+    archiveNotify: false,
+    archiveRooms: [],
+    showSettlement: false,
+    settlementRoom: null,
+    showSettlementList: false,
     // 新增：时间和问候
     currentTime: '--:--',
     currentSeconds: '--',
@@ -177,6 +183,9 @@ Page({
 
         // 处理战绩历史
         this.processHistory(data.rooms)
+
+        // 检查归档通知
+        this.checkArchiveNotifications(data.recentlyArchived || [])
       }
     } catch (err) {
       console.error('获取统计失败:', err)
@@ -467,6 +476,114 @@ Page({
 
   goHistory() {
     wx.pageScrollTo({ scrollTop: 800, duration: 300 })
+  },
+
+  // ===== 归档通知 & 结算报告 =====
+
+  // 检查是否有未读归档通知（按房间ID去重，只显示从未通知过的新归档房间）
+  checkArchiveNotifications(recentlyArchived) {
+    if (!recentlyArchived || recentlyArchived.length === 0) {
+      this.setData({ archiveNotify: false, archiveRooms: [] })
+      return
+    }
+
+    // 用本地存储记录已通知过的房间ID集合
+    const seenIds = wx.getStorageSync('seenArchiveRoomIds') || []
+    const unseenRooms = recentlyArchived.filter(r => !seenIds.includes(r.roomId))
+
+    if (unseenRooms.length > 0) {
+      // 按归档时间倒序
+      unseenRooms.sort((a, b) => new Date(b.archivedAt) - new Date(a.archivedAt))
+      this.setData({ archiveNotify: true, archiveRooms: unseenRooms })
+    } else {
+      this.setData({ archiveNotify: false, archiveRooms: [] })
+    }
+  },
+
+  // 查看结算报告
+  onViewSettlement() {
+    // 点开报告即标记已读，防止用户不关闭直接返回导致重复通知
+    this._markArchiveSeen()
+    this.setData({ archiveNotify: false })
+    const rooms = this.data.archiveRooms
+    if (rooms.length === 1) {
+      this.setData({ showSettlement: true, settlementRoom: this._prepareRoom(rooms[0]) })
+    } else {
+      // 多个归档房间，显示列表让用户选
+      this.setData({ showSettlementList: true })
+    }
+  },
+
+  // 预处理房间数据（排序成员、格式化时间）
+  _prepareRoom(room) {
+    const sortedMembers = [...(room.members || [])].sort((a, b) => (b.score || 0) - (a.score || 0))
+    return {
+      ...room,
+      _sortedMembers: sortedMembers,
+      _createdAtStr: this._formatArchiveTime(room.createdAt),
+      _archivedAtStr: this._formatArchiveTime(room.archivedAt)
+    }
+  },
+
+  // 选择某个归档房间查看报告
+  onSelectSettlementRoom(e) {
+    const { index } = e.currentTarget.dataset
+    const room = this.data.archiveRooms[index]
+    this.setData({
+      showSettlementList: false,
+      showSettlement: true,
+      settlementRoom: this._prepareRoom(room)
+    })
+  },
+
+  // 关闭结算报告（同时标记已读）
+  onCloseSettlement() {
+    // 将当前通知的房间ID记为已读
+    this._markArchiveSeen()
+    this.setData({ showSettlement: false, settlementRoom: null, archiveNotify: false })
+  },
+
+  // 关闭结算列表
+  onCloseSettlementList() {
+    this.setData({ showSettlementList: false })
+  },
+
+  // 忽略归档通知（标记已读）
+  onDismissArchiveNotify() {
+    this._markArchiveSeen()
+    this.setData({ archiveNotify: false, archiveRooms: [] })
+  },
+
+  // 将当前通知的房间ID加入已读集合
+  _markArchiveSeen() {
+    const rooms = this.data.archiveRooms
+    if (rooms.length === 0) return
+    const seenIds = wx.getStorageSync('seenArchiveRoomIds') || []
+    const newIds = rooms.map(r => r.roomId).filter(id => !seenIds.includes(id))
+    if (newIds.length > 0) {
+      // 合并并保留最近 100 条，防止无限增长
+      const merged = [...seenIds, ...newIds]
+      const trimmed = merged.slice(-100)
+      wx.setStorageSync('seenArchiveRoomIds', trimmed)
+    }
+  },
+
+  // 获取房间内的最高分（用于判定赢家）
+  _getTopPlayer(members) {
+    if (!members || members.length === 0) return null
+    const sorted = [...members].sort((a, b) => (b.score || 0) - (a.score || 0))
+    return sorted[0]
+  },
+
+  // 格式化归档时间
+  _formatArchiveTime(dateVal) {
+    if (!dateVal) return ''
+    const date = new Date(dateVal)
+    const month = date.getMonth() + 1
+    const day = date.getDate()
+    const hours = String(date.getHours()).padStart(2, '0')
+    const minutes = String(date.getMinutes()).padStart(2, '0')
+    return `${month}月${day}日 ${hours}:${minutes}`
   },
 
   // 微信原生分享

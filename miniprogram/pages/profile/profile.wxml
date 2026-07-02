@@ -154,7 +154,7 @@
           <text class="nearby-name">{{item.name}}</text>
           <text class="nearby-addr">{{item.address}}</text>
           <view class="nearby-meta">
-            <text class="nearby-dist">{{item.distance}}m</text>
+            <text class="nearby-dist">{{item.distanceText}}</text>
             <text class="nearby-rating" wx:if="{{item.rating}}">★ {{item.rating}}</text>
             <text class="nearby-phone" wx:if="{{item.phone}}" bindtap="onCallPlace" data-phone="{{item.phone}}">☎ 拨打</text>
           </view>
@@ -199,7 +199,7 @@
                   <text class="rule-item-dot">·</text>
                   <view class="rule-item-content">
                     <text class="rule-item-text">{{ruleItem.text || ruleItem}}</text>
-                    <image wx:if="{{ruleItem.img}}" class="rule-tile-img" src="{{ruleItem.img}}" mode="widthFix" lazy-load />
+                    <image wx:if="{{ruleItem.img}}" class="rule-tile-img" src="{{ruleItem.img}}" mode="widthFix" />
                   </view>
                 </view>
               </view>
@@ -217,13 +217,6 @@
             </view>
           </view>
 
-          <!-- 快捷分数提示 -->
-          <view class="rule-section">
-            <view class="rule-section-title">快捷记分</view>
-            <view class="rule-quick-scores">
-              <text class="rule-quick-tag" wx:for="{{detailRule.quickScores}}" wx:for-item="qs" wx:key="*this">+{{qs}}</text>
-            </view>
-          </view>
         </view>
       </scroll-view>
 

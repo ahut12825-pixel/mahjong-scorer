@@ -20,6 +20,7 @@ const BUILTIN_TEMPLATES = [
 const BUILTIN_RULES = {
   sc_mahjong: [
     { title: '基本规则', items: [
+      { text: '胡牌公式：3张×4组 + 2张对子 = 胡！（顺子、刻子均可）\n点炮：别人打出你需要的牌时胡\n自摸：自己摸到缺少的牌胡', img: '/images/tiles/sc_hu_formula.jpg' },
       '缺一门：手牌须缺万、条、筒中一门',
       '血战到底：一家胡牌后其余三家继续',
       '点炮 / 自摸均可胡，不可吃牌'
@@ -37,11 +38,10 @@ const BUILTIN_RULES = {
       { text: '三龙七对（5番 ×32）：七对 + 3 组四归一', img: '/images/tiles/sc_sanlong.jpg' },
       { text: '十八罗汉（5番 ×32）：4 组杠 + 对子', img: '/images/tiles/sc_shibaluohan.jpg' },
       { text: '清十八罗汉（6番 ×64）：十八罗汉 + 清一色', img: '/images/tiles/sc_qingsblh.jpg' },
-      { text: '清三龙七对（6番 ×64）：三龙七对 + 清一色', img: '/images/tiles/sc_qingsanlong.jpg' },
       '天和 / 地和（封顶）：见特殊番型'
     ]},
     { title: '叠加番型', subtitle: '可相互叠加，每种额外 ×2（+1 番）', items: [
-      { text: '自摸：自己摸到胡牌 ×2', img: '/images/tiles/sc_bonus.jpg' },
+      '自摸：自己摸到胡牌 ×2',
       '杠上花：开杠后摸到胡牌 ×2',
       '杠上炮：开杠后打出的牌被人胡 ×2',
       '抢杠胡：别人加杠时抢胡 ×2',

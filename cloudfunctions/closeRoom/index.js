@@ -2,6 +2,7 @@
 const cloud = require('wx-server-sdk')
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
 const db = cloud.database()
+const _ = db.command
 
 exports.main = async (event, context) => {
   const wxContext = cloud.getWXContext()
@@ -34,6 +35,20 @@ exports.main = async (event, context) => {
         updatedAt: db.serverDate()
       }
     })
+
+    // 更新每个成员的胜负统计
+    const members = room.members || []
+    const statsUpdates = members.map(m => {
+      const score = m.score || 0
+      const update = { games: _.inc(1) }
+      if (score > 0) {
+        update.wins = _.inc(1)
+      } else if (score < 0) {
+        update.losses = _.inc(1)
+      }
+      return db.collection('users').where({ _id: m.userId }).update({ data: update })
+    })
+    await Promise.all(statsUpdates)
 
     // 记录归档日志
     const now = new Date()
