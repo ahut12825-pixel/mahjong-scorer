@@ -23,7 +23,7 @@
       </view>
       <!-- 操作按钮行 -->
       <view class="action-buttons">
-        <view class="action-btn pink" bindtap="onToggleBroadcast">
+        <view class="action-btn pink" bindtap="onToggleSound">
           <text>{{soundEnabled ? '播报开' : '播报关'}}</text>
         </view>
         <view class="action-btn pink" bindtap="onShowQr">
@@ -56,7 +56,7 @@
     <scroll-view scroll-x class="members-scroll" enhanced show-scrollbar="{{false}}">
       <view class="members-row">
         <view
-          class="member-item {{myInfo.userId === item.userId ? 'member-self' : ''}}"
+          class="member-item {{myInfo && myInfo.userId === item.userId ? 'member-self' : ''}}"
           wx:for="{{members}}"
           wx:key="userId"
           bindtap="onMemberTap"
@@ -68,7 +68,7 @@
               src="{{item.avatarUrl || '/images/default-avatar.png'}}"
               mode="aspectFill"
             />
-            <view class="self-tag" wx:if="{{myInfo.userId === item.userId}}">
+            <view class="self-tag" wx:if="{{myInfo && myInfo.userId === item.userId}}">
               <text>我</text>
             </view>
           </view>

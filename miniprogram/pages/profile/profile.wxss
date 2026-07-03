@@ -684,28 +684,6 @@
 .footer {
   text-align: center;
   padding: 40rpx 0 20rpx;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16rpx;
-}
-
-.footer-share-btn {
-  font-size: 24rpx;
-  color: #999;
-  background: transparent;
-  border: none;
-  padding: 0;
-  margin: 0;
-  line-height: normal;
-}
-
-.footer-share-btn::after {
-  display: none;
-}
-
-.footer-share-btn:active {
-  color: #e53935;
 }
 
 .footer-text {
@@ -1172,7 +1150,7 @@
 
 .poster-frame {
   width: 100%;
-  padding: 14rpx 28rpx 0;
+  padding: 8rpx 28rpx 0;
   box-sizing: border-box;
 }
 
@@ -1186,7 +1164,7 @@
 
 .poster-share-area {
   width: 100%;
-  padding: 6rpx 40rpx 8rpx;
+  padding: 2rpx 40rpx 6rpx;
   box-sizing: border-box;
 }
 
@@ -1250,6 +1228,14 @@
   display: none;
 }
 
+.share-moments-hint {
+  display: block;
+  font-size: 22rpx;
+  color: #999;
+  text-align: center;
+  margin-top: 8rpx;
+}
+
 .poster-share-icon-btn,
 .poster-share-friends-btn,
 .poster-share-moments-btn {
@@ -1292,7 +1278,7 @@
 .poster-dismiss {
   font-size: 26rpx;
   color: #999;
-  padding: 16rpx 32rpx 60rpx;
+  padding: 8rpx 32rpx 50rpx;
   text-align: center;
 }
 

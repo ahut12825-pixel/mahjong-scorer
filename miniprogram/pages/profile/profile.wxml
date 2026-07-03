@@ -224,7 +224,6 @@
 
   <!-- 底部 -->
   <view class="footer">
-    <button class="footer-share-btn" open-type="share">分享战绩给好友</button>
     <text class="footer-text">V1.0.0</text>
   </view>
 
@@ -442,17 +441,17 @@
         </view>
         <view class="poster-share-area">
           <view class="poster-share-row">
+            <view class="share-icon-item" bindtap="onSavePosterToAlbum">
+              <image class="share-icon-img" src="/images/icon-save-album.jpg" mode="aspectFit" />
+              <text class="share-icon-label">保存到相册</text>
+            </view>
             <view class="share-icon-item">
               <image class="share-icon-img" src="/images/icon-share-friends.jpg" mode="aspectFit" />
-              <text class="share-icon-label">转发给朋友</text>
+              <text class="share-icon-label">发给好友</text>
               <button class="share-btn-overlay" open-type="share"></button>
             </view>
-            <view class="share-icon-item">
-              <image class="share-icon-img share-icon-moments" src="/images/icon-share-moments.jpg" mode="aspectFit" />
-              <text class="share-icon-label">分享到朋友圈</text>
-              <button class="share-btn-overlay" open-type="share" data-scene="timeline"></button>
-            </view>
           </view>
+          <text class="share-moments-hint">分享到朋友圈：点击右上角 ···</text>
         </view>
         <view class="poster-dismiss" bindtap="onClosePosterPreview">关闭</view>
       </scroll-view>

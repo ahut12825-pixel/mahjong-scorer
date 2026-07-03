@@ -50,14 +50,6 @@
   font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
 }
 
-.time-seconds {
-  font-size: 44rpx;
-  font-weight: 500;
-  color: rgba(255,255,255,0.7);
-  margin-left: 12rpx;
-  min-width: 60rpx;
-}
-
 /* 日期和问候 */
 .date-greeting {
   display: flex;

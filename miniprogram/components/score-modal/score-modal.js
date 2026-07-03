@@ -39,8 +39,6 @@ Component({
       // 限制输入长度（含符号最多5位，如 -999 或 9999）
       const current = this.data.inputValue
       if (current.length >= 5) return
-      // 小数点限制：只允许一个
-      if (key === '.' && current.includes('.')) return
       this.setData({
         inputValue: current + key
       })
@@ -48,13 +46,9 @@ Component({
 
     // 提交分数（15 秒超时防死锁）
     onSubmit() {
-      const val = parseFloat(this.data.inputValue)
+      const val = parseInt(this.data.inputValue, 10)
       if (isNaN(val) || val === 0) {
         wx.showToast({ title: '请输入有效分数', icon: 'none' })
-        return
-      }
-      if (!Number.isInteger(val)) {
-        wx.showToast({ title: '分数须为整数', icon: 'none' })
         return
       }
 

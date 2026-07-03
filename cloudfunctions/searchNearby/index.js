@@ -117,6 +117,9 @@ exports.main = async (event) => {
           address: item.address,
           phone: item.tel || '',
           distance: item._distance || 0,
+          distanceText: (item._distance || 0) >= 1000
+            ? ((item._distance || 0) / 1000).toFixed(1) + 'km'
+            : (item._distance || 0) + 'm',
           latitude: item.location ? item.location.lat : 0,
           longitude: item.location ? item.location.lng : 0,
           rating: item.rating || 0,

@@ -9,7 +9,6 @@
     <!-- 时间显示区 -->
     <view class="time-display">
       <text class="time-clock">{{currentTime}}</text>
-      <text class="time-seconds">{{currentSeconds}}</text>
     </view>
 
     <!-- 日期和问候 -->

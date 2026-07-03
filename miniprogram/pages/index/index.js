@@ -1,7 +1,6 @@
 // pages/index/index.js
 const cloud = require('../../utils/cloud')
 const adUtil = require('../../utils/adUtil')
-const db = wx.cloud.database()
 
 Page({
   data: {
@@ -26,16 +25,14 @@ Page({
     showSettlement: false,
     settlementRoom: null,
     showSettlementList: false,
-    // 新增：时间和问候
+    // 时间和问候
     currentTime: '--:--',
-    currentSeconds: '--',
     currentDate: '',
     greeting: '',
     statusBarHeight: 20
   },
 
   _timer: null,
-  _lastMinute: -1,
 
   onLoad() {
     // 获取状态栏高度（自定义导航栏需要）
@@ -63,21 +60,13 @@ Page({
     this.stopClock()
   },
 
-  // 启动时钟：每秒只更新秒数，分钟变化时才更新时分/日期/问候
+  // 启动时钟：每 30 秒检查一次分钟变化，更新时分/日期/问候
   startClock() {
     this.stopClock()
-    this._lastMinute = -1
+    this._updateTimeAndGreeting(new Date())
     this._timer = setInterval(() => {
-      const now = new Date()
-      const seconds = String(now.getSeconds()).padStart(2, '0')
-      this.setData({ currentSeconds: seconds })
-      // 分钟变化时才更新时分/日期/问候
-      const minute = now.getMinutes()
-      if (minute !== this._lastMinute) {
-        this._lastMinute = minute
-        this._updateTimeAndGreeting(now)
-      }
-    }, 1000)
+      this._updateTimeAndGreeting(new Date())
+    }, 30000)
   },
 
   // 停止时钟更新
@@ -90,10 +79,7 @@ Page({
 
   // 首次进入时完整更新时间和问候
   updateTime() {
-    const now = new Date()
-    this.setData({ currentSeconds: String(now.getSeconds()).padStart(2, '0') })
-    this._lastMinute = now.getMinutes()
-    this._updateTimeAndGreeting(now)
+    this._updateTimeAndGreeting(new Date())
   },
 
   // 更新时分 + 日期 + 问候语（分钟级变化时调用）
@@ -152,12 +138,19 @@ Page({
     this.setData({ loading: false })
   },
 
-  // 加载统计数据
+  // 加载统计数据（带 30 秒缓存防抖）
   async loadStats() {
+    const cached = wx.getStorageSync('indexStatsCache')
+    if (cached && cached.ts && Date.now() - cached.ts < 30000) {
+      return // 30 秒内不重复请求
+    }
+
     try {
       const res = await cloud.getUserStats()
       if (res.code === 0) {
         const data = res.data
+        wx.setStorageSync('indexStatsCache', { ts: Date.now() })
+
         this.setData({
           nickname: data.nickname,
           avatarUrl: data.avatarUrl,
@@ -189,39 +182,6 @@ Page({
       }
     } catch (err) {
       console.error('获取统计失败:', err)
-    }
-  },
-
-  // 直接查询活跃房间（客户端查询，确保数据可靠）
-  async loadActiveRooms() {
-    try {
-      const _ = db.command
-      const myOpenId = getApp().globalData.openid
-      if (!myOpenId) return
-
-      const res = await db.collection('rooms')
-        .where({
-          status: 'active',
-          'members.userId': myOpenId
-        })
-        .orderBy('updatedAt', 'desc')
-        .limit(10)
-        .get()
-
-      if (res.data && res.data.length > 0) {
-        const activeRooms = res.data.map(room => ({
-          roomId: room._id,
-          roomCode: room.roomCode,
-          memberCount: room.members ? room.members.length : 0,
-          updatedAt: room.updatedAt,
-          relativeTime: this.formatRelativeTime(room.updatedAt)
-        }))
-        this.setData({ activeRooms })
-      } else {
-        this.setData({ activeRooms: [] })
-      }
-    } catch (err) {
-      console.error('查询活跃房间失败:', err)
     }
   },
 
@@ -475,7 +435,11 @@ Page({
   },
 
   goHistory() {
-    wx.pageScrollTo({ scrollTop: 800, duration: 300 })
+    wx.createSelectorQuery().select('.history-section').boundingClientRect(rect => {
+      if (rect) {
+        wx.pageScrollTo({ scrollTop: Math.max(0, rect.top - 10), duration: 300 })
+      }
+    }).exec()
   },
 
   // ===== 归档通知 & 结算报告 =====

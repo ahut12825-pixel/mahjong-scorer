@@ -1,6 +1,6 @@
 // pages/profile/profile.js
 const cloud = require('../../utils/cloud')
-const { BUILTIN_CATEGORIES, BUILTIN_TEMPLATES, getRulesByPresetId } = require('../../utils/rulePresets')
+const { BUILTIN_CATEGORIES, getRulesByPresetId } = require('../../utils/rulePresets')
 const { checkAchievements } = require('../../utils/achievements')
 const nearby = require('../../utils/nearby')
 
@@ -96,19 +96,34 @@ Page({
   },
 
   loadProfile() {
-    this.setData({ loading: true })
     const app = getApp()
     const userInfo = app.globalData.userInfo || {}
     const nickname = userInfo.nickname || '微信用户'
     this._originalNickname = nickname
 
+    // 先用缓存数据立即渲染，不显示 loading
+    const cached = wx.getStorageSync('cachedStats')
+    if (cached && cached.data) {
+      const stats = { ...cached.data }
+      stats.ties = Math.max(0, (stats.games || 0) - (stats.wins || 0) - (stats.losses || 0))
+      this.setData({ userInfo, stats })
+      const result = checkAchievements(stats)
+      this.setData({ badges: result.badges })
+      // 缓存 60 秒内不重复请求
+      if (cached.ts && Date.now() - cached.ts < 60000) return
+    } else {
+      this.setData({ loading: true, userInfo })
+    }
+
+    // 后台静默刷新
     cloud.getUserStats().then(res => {
       if (res.code === 0) {
         const stats = res.data
         const ties = Math.max(0, (stats.games || 0) - (stats.wins || 0) - (stats.losses || 0))
         stats.ties = ties
         this.setData({ userInfo, stats, loading: false })
-        // 检查成就解锁
+        // 写入缓存
+        wx.setStorageSync('cachedStats', { data: stats, ts: Date.now() })
         const result = checkAchievements(stats)
         this.setData({ badges: result.badges })
       } else {
@@ -579,6 +594,8 @@ Page({
         canvas.width = W * dpr
         canvas.height = H * dpr
         ctx.scale(dpr, dpr)
+        this._posterCanvas = canvas
+        this._posterDpr = dpr
         const P = 28
 
         // 预加载头像图片（cloud:// URL 需先转为 HTTPS 临时链接）
@@ -787,6 +804,17 @@ Page({
           }
           curY += 30
 
+          // 在画二维码之前，先导出当前画面作为分享缩略图（不含QR码）
+          wx.canvasToTempFilePath({
+            canvas,
+            x: 0, y: 0,
+            width: W * dpr, height: H * dpr,
+            destWidth: W * dpr, destHeight: H * dpr,
+            fileType: 'png',
+            quality: 1,
+            success: r => { this._posterThumbPath = r.tempFilePath }
+          })
+
           // ===== 6. 二维码 =====
           const finishPoster = () => {
             setTimeout(() => {
@@ -858,26 +886,65 @@ Page({
     })
   },
 
+  // 保存海报到相册
+  onSavePosterToAlbum() {
+    const tempPath = this.data.posterTempPath
+    if (!tempPath) {
+      wx.showToast({ title: '海报未生成', icon: 'none' })
+      return
+    }
+
+    wx.authorize({
+      scope: 'scope.writePhotosAlbum',
+      success: () => this._doSavePoster(tempPath),
+      fail: () => {
+        // 权限被拒绝，引导去设置
+        wx.showModal({
+          title: '需要相册权限',
+          content: '请允许保存到相册，以便分享战绩海报',
+          confirmText: '去设置',
+          success: (res) => {
+            if (res.confirm) wx.openSetting()
+          }
+        })
+      }
+    })
+  },
+
+  _doSavePoster(tempPath) {
+    wx.saveImageToPhotosAlbum({
+      filePath: tempPath,
+      success: () => {
+        wx.showToast({ title: '已保存到相册', icon: 'success' })
+      },
+      fail: (err) => {
+        console.error('保存海报失败:', err)
+        wx.showToast({ title: '保存失败', icon: 'none' })
+      }
+    })
+  },
+
   onClosePosterPreview() {
     this.setData({ showPosterPreview: false, posterTempPath: '' })
   },
 
   // ===== 分享 =====
   onShareAppMessage() {
-    // 海报预览中 → 分享战绩海报
+    // 海报预览中 → 分享战绩海报（用上半部分缩略图作为卡片封面）
     if (this.data.showPosterPreview) {
       const room = this._posterRoomData
+      const thumbImg = this._posterThumbPath || this.data.posterTempPath || '/images/app-icon.png'
       if (room) {
         return {
           title: `我的战绩 - 房间号 ${room.roomCode}`,
           path: `/pages/room/room?roomCode=${room.roomCode}`,
-          imageUrl: '/images/app-icon.png'
+          imageUrl: thumbImg
         }
       }
       return {
         title: '我在「胡了没」的战绩，来看看吧！',
         path: '/pages/index/index',
-        imageUrl: '/images/app-icon.png'
+        imageUrl: thumbImg
       }
     }
     const stats = this.data.stats || {}

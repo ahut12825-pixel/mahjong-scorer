@@ -217,9 +217,10 @@ Page({
   },
 
   onToggleSound() {
-    this.setData({ soundEnabled: !this.data.soundEnabled })
+    const enabled = !this.data.soundEnabled
+    this.setData({ soundEnabled: enabled })
     wx.showToast({
-      title: this.data.soundEnabled ? '音效已开启' : '音效已关闭',
+      title: enabled ? '音效已开启' : '音效已关闭',
       icon: 'none'
     })
   },
@@ -236,15 +237,6 @@ Page({
       success: () => {
         wx.showToast({ title: '房间号已复制', icon: 'success' })
       }
-    })
-  },
-
-  // 切换播报状态
-  onToggleBroadcast() {
-    this.setData({ soundEnabled: !this.data.soundEnabled })
-    wx.showToast({
-      title: this.data.soundEnabled ? '播报已开启' : '播报已关闭',
-      icon: 'none'
     })
   },
 
@@ -302,7 +294,7 @@ Page({
     }
   },
 
-  // 用当前成员列表的最新昵称刷新流水记录显示
+  // 用当前成员列表的最新昵称刷新流水记录显示（带脏检查，避免无效更新）
   _refreshLogNicknames() {
     const logs = this.data.scoreLogs
     if (!logs || logs.length === 0) return
@@ -311,9 +303,14 @@ Page({
     members.forEach(m => {
       nicknameMap[m.userId] = m.nickname
     })
+
+    // 脏检查：如果所有日志的昵称都没变，跳过 setData
+    let changed = false
     const updated = logs.map(log => {
       const fromNick = nicknameMap[log.fromUser.userId]
       const toNick = nicknameMap[log.toUser.userId]
+      if (fromNick !== undefined && fromNick !== log.fromUser.nickname) changed = true
+      if (toNick !== undefined && toNick !== log.toUser.nickname) changed = true
       if (fromNick !== undefined || toNick !== undefined) {
         return {
           ...log,
@@ -323,7 +320,9 @@ Page({
       }
       return log
     })
-    this.setData({ scoreLogs: updated })
+    if (changed) {
+      this.setData({ scoreLogs: updated })
+    }
   },
 
   onExitRoom() {
@@ -393,15 +392,6 @@ Page({
       title: `来打牌！房间号 ${this.data.roomCode}`,
       path: `/pages/room/room?roomCode=${this.data.roomCode}`
     }
-  },
-
-  // 底部 Tab 操作
-  onExpense() {
-    wx.showToast({ title: '支出功能开发中', icon: 'none' })
-  },
-
-  onCustomerService() {
-    wx.showToast({ title: '客服功能开发中', icon: 'none' })
   },
 
   onMyProfile() {
