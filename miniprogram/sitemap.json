@@ -9,7 +9,7 @@
       "page": "pages/profile/profile"
     },
     {
-      "action": "block",
+      "action": "disallow",
       "page": "*"
     }
   ]

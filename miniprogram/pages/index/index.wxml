@@ -105,7 +105,7 @@
   <!-- 用户统计卡片 -->
   <view class="stats-card">
     <view class="stats-header">
-      <image class="stats-avatar" src="{{avatarUrl || '/images/default-avatar.png'}}" mode="aspectFill"/>
+      <image class="stats-avatar" src="{{avatarUrl || '/images/default-avatar.jpg'}}" mode="aspectFill"/>
       <view class="stats-info">
         <text class="stats-name">{{nickname || '微信用户'}}</text>
         <view class="stats-record" bindtap="goHistory">

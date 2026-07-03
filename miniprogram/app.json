@@ -33,6 +33,7 @@
     ]
   },
   "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents",
   "cloud": true,
   "style": "v2",
   "permission": {

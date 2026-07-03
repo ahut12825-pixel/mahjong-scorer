@@ -5,8 +5,8 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
 const db = cloud.database()
 const _ = db.command
 
-// 自动归档超时时间：2 小时（生产环境）
-const AUTO_ARCHIVE_MS = 2 * 60 * 60 * 1000
+// 自动归档超时时间：30 分钟
+const AUTO_ARCHIVE_MS = 30 * 60 * 1000
 
 // 单次批量处理上限，防止云函数超时
 const BATCH_LIMIT = 100

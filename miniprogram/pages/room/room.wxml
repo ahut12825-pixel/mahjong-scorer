@@ -65,7 +65,7 @@
           <view class="avatar-wrap">
             <image
               class="member-avatar"
-              src="{{item.avatarUrl || '/images/default-avatar.png'}}"
+              src="{{item.avatarUrl || '/images/default-avatar.jpg'}}"
               mode="aspectFill"
             />
             <view class="self-tag" wx:if="{{myInfo && myInfo.userId === item.userId}}">

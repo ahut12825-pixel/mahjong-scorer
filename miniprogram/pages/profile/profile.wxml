@@ -15,7 +15,7 @@
         <button class="avatar-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
           <image
             class="user-avatar"
-            src="{{tempAvatarPath || userInfo.avatarUrl || '/images/default-avatar.png'}}"
+            src="{{tempAvatarPath || userInfo.avatarUrl || '/images/default-avatar.jpg'}}"
             mode="aspectFill"
           />
         </button>

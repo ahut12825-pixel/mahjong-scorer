@@ -3,7 +3,7 @@ Page({
   data: {
     roomId: '',
     roomCode: '',
-    qrUrl: '/images/invite-qr.jpg',
+    qrUrl: '/images/poster-qr.jpg',
     statusBarHeight: 20
   },
 
