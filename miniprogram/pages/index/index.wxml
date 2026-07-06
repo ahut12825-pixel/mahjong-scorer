@@ -19,7 +19,7 @@
 
     <!-- 品牌标识 -->
     <view class="brand-area">
-      <image class="brand-badge-img" src="/images/app-icon.png" mode="aspectFit" />
+      <image class="brand-badge-img" src="/images/app-icon.jpg" mode="aspectFit" />
       <text class="brand-name">胡了没</text>
       <text class="brand-desc">亲朋好友面对面打牌的计分工具</text>
     </view>
@@ -126,34 +126,37 @@
   <!-- 战绩历史 -->
   <view class="history-section" wx:if="{{historyList.length > 0}}">
     <view class="section-header">
-      <text class="section-title">战绩记录</text>
+      <text class="section-title">最近记录</text>
+      <text class="section-count">已展示 {{historyTotalCount}} 场</text>
     </view>
-    <block wx:for="{{historyList}}" wx:key="year">
-      <view class="year-header">
-        <view class="year-dot"></view>
-        <text class="year-text">{{item.year}}</text>
-      </view>
-      <view class="history-item" wx:for="{{item.games}}" wx:for-item="game" wx:key="id">
-        <view class="history-top">
-          <view class="history-dot"></view>
-          <text class="history-time">{{game.timeStr}}</text>
-          <text class="history-room">房:{{game.roomCode}}</text>
-          <view class="history-tag {{game.totalScore >= 0 ? 'tag-win' : 'tag-loss'}}">
-            <text>{{game.totalScore >= 0 ? '赢' : '输'}}</text>
+    <view class="history-list">
+      <view
+        class="history-item"
+        wx:for="{{historyList}}"
+        wx:key="id"
+        bindtap="onTapHistoryItem"
+        data-room-id="{{item.id}}"
+      >
+        <view class="history-left">
+          <view class="history-room-line">
+            <text class="history-room">房间 {{item.roomCode}}</text>
           </view>
-          <text class="history-score {{game.totalScore >= 0 ? 'score-pos' : 'score-neg'}}">
-            {{game.totalScore > 0 ? '+' : ''}}{{game.totalScore}}
-          </text>
+          <view class="history-meta-line">
+            <text class="history-time">{{item.timeStr}}</text>
+            <view class="history-saved-badge">
+              <text>已保存</text>
+            </view>
+          </view>
         </view>
-        <view class="history-players" wx:if="{{game.players.length > 0}}">
-          <text wx:for="{{game.players}}" wx:for-item="p" wx:key="name" class="player-tag">
-            {{p.name}}({{p.score}})
+        <view class="history-right">
+          <text class="history-score {{item.totalScore >= 0 ? 'score-pos' : 'score-neg'}}">
+            {{item.totalScore > 0 ? '+' : ''}}{{item.totalScore}}
           </text>
         </view>
       </view>
-    </block>
+    </view>
     <view class="history-end" wx:if="{{historyLoaded}}">
-      <text>— 已加载全部记录 —</text>
+      <text>已显示全部记录</text>
     </view>
   </view>
 

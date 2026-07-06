@@ -14,6 +14,7 @@ Page({
     winRate: '0.00',
     activeRooms: [],
     historyList: [],
+    historyTotalCount: 0,
     historyLoaded: false,
     loading: false,
     showProfile: false,
@@ -199,14 +200,14 @@ Page({
     if (diffMin < 60) return `${diffMin}分钟前`
     if (diffHour < 24) return `${diffHour}小时前`
     if (diffDay < 7) return `${diffDay}天前`
-    return `${date.getMonth() + 1}月${date.getDate()}日`
+    return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`
   },
 
-  // 处理战绩历史
+  // 处理战绩历史（扁平列表，按时间倒序）
   processHistory(rooms) {
     if (!rooms || rooms.length === 0) return
 
-    const grouped = {}
+    const list = []
     rooms.forEach(room => {
       if (!room.members || !Array.isArray(room.members)) return
       const date = new Date(room.createdAt)
@@ -215,35 +216,29 @@ Page({
       const day = String(date.getDate()).padStart(2, '0')
       const hours = String(date.getHours()).padStart(2, '0')
       const minutes = String(date.getMinutes()).padStart(2, '0')
-      const timeStr = `${month}-${day} ${hours}:${minutes}`
+      const timeStr = `${year}/${month}/${day} ${hours}:${minutes}`
 
       // 找到当前用户的分数
       const myMember = room.members.find(m => m.userId === getApp().globalData.openid)
       const myScore = myMember ? myMember.score : 0
 
-      // 提取其他玩家信息
-      const players = room.members
-        .filter(m => m.userId !== getApp().globalData.openid)
-        .map(m => ({
-          name: m.nickname,
-          score: m.score
-        }))
-
-      if (!grouped[year]) {
-        grouped[year] = { year, games: [] }
-      }
-
-      grouped[year].games.push({
+      list.push({
         id: room._id,
         timeStr,
         roomCode: room.roomCode,
         totalScore: myScore,
-        players
+        createdAt: date.getTime()
       })
     })
 
-    const historyList = Object.values(grouped).sort((a, b) => b.year - a.year)
-    this.setData({ historyList, historyLoaded: true })
+    // 按时间倒序排列
+    list.sort((a, b) => b.createdAt - a.createdAt)
+
+    this.setData({
+      historyList: list,
+      historyTotalCount: list.length,
+      historyLoaded: true
+    })
   },
 
   // 主按钮点击（智能判断：回老房间 or 开新房）
@@ -273,6 +268,16 @@ Page({
     wx.navigateTo({
       url: `/pages/room/room?roomId=${roomId}&roomCode=${roomCode}`
     })
+  },
+
+  // 点击历史记录项，跳转记录详情
+  onTapHistoryItem(e) {
+    const roomId = e.currentTarget.dataset.roomId
+    if (roomId) {
+      wx.navigateTo({
+        url: `/pages/record-detail/record-detail?roomId=${roomId}`
+      })
+    }
   },
 
   // 单个活跃房间：直接点击进入
@@ -543,11 +548,12 @@ Page({
   _formatArchiveTime(dateVal) {
     if (!dateVal) return ''
     const date = new Date(dateVal)
+    const year = date.getFullYear()
     const month = date.getMonth() + 1
     const day = date.getDate()
     const hours = String(date.getHours()).padStart(2, '0')
     const minutes = String(date.getMinutes()).padStart(2, '0')
-    return `${month}月${day}日 ${hours}:${minutes}`
+    return `${year}年${month}月${day}日 ${hours}:${minutes}`
   },
 
   // 微信原生分享
@@ -555,7 +561,7 @@ Page({
     return {
       title: '胡了没 - 亲朋好友面对面打牌的计分工具',
       path: '/pages/index/index',
-      imageUrl: '/images/app-icon.png'
+      imageUrl: '/images/app-icon.jpg'
     }
   }
 })

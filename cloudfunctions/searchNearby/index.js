@@ -1,41 +1,31 @@
-// 云函数：searchNearby - 搜索附近棋牌室（腾讯地图 WebService API）
+// 云函数：searchNearby - 搜索附近棋牌室/茶室（高德地图 Web 服务 API）
 const cloud = require('wx-server-sdk')
-const crypto = require('crypto')
 const https = require('https')
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
 
-// ====== 腾讯地图 Key 和 SK ======
-const MAP_KEY = 'N5VBZ-QFCKQ-C3I5R-BNT5Y-67UZZ-YRFVS'
-const MAP_SK = 'WnzS9yjCLwuks6XGDORaPpj2OBHIa9kj'
-// ================================
+// ====== 高德地图 Key ======
+// https://console.amap.com → 应用管理 → 创建应用 → 添加 Key（Web服务）
+const AMAP_KEY = 'aa2db61be81626e317d926c3d48948f7'
+// =========================
 
 // ====== 搜索过滤关键词 ======
 // 标题或分类中必须包含「包含词」之一，且不包含「排除词」
 const INCLUDE_KEYWORDS = [
-  '棋牌', '麻将', '牌室', '棋社', '活动室',
-  '俱乐部', '会所', '休闲', '娱乐', '牌', '棋',
-  '茶楼', '茶室', '茶馆', '室', '馆', '厅'
+  '棋牌', '麻将', '牌室', '棋社', '牌桌',
+  '茶楼', '茶室', '茶馆', '茶坊', '茶庄',
+  '活动室', '俱乐部'
 ]
-// 包含上述关键词但同时命中排除词的地点将被过滤掉（咖啡店、酒吧、健身房等）
 const EXCLUDE_KEYWORDS = [
   '咖啡', 'coffee', 'bar', '酒吧', '网吧', '网咖',
   '健身', 'gyms', '美容', '美发', 'spa', '足浴',
   '餐饮', '餐厅', '饭店', '酒店', '旅馆', '宾馆',
-  '药店', '医院', '超市', '商场', '购物'
+  '药店', '医院', '超市', '商场', '购物',
+  'ktv', 'KTV', '夜总会', '洗浴', '桑拿', '按摩',
+  '足疗', '推拿', '养生馆', '瑜伽', '舞蹈',
+  '台球', '桌球', '桌游', '剧本杀', '密室', '私影', '影院'
 ]
 // ================================
-
-/**
- * 计算腾讯地图 API 签名
- * 签名算法：请求路径 + "?" + 参数按 key 字典序排列拼接为 key=value&key=value + SK，取 MD5
- */
-function calcSig(path, params, sk) {
-  const sortedKeys = Object.keys(params).sort()
-  const parts = sortedKeys.map(k => `${k}=${params[k]}`)
-  const raw = path + '?' + parts.join('&') + sk
-  return crypto.createHash('md5').update(raw).digest('hex')
-}
 
 /**
  * 发起 HTTPS GET 请求并返回 JSON
@@ -57,10 +47,10 @@ function httpGet(url) {
 }
 
 /**
- * 判断地点是否与棋牌/茶室相关（包含关键词且不命中排除词）
+ * 判断地点是否与棋牌/茶室相关
  */
 function isRelevant(place) {
-  const text = ((place.title || '') + (place.category || '')).toLowerCase()
+  const text = ((place.name || '') + (place.category || '')).toLowerCase()
   const included = INCLUDE_KEYWORDS.some(kw => text.includes(kw))
   const excluded = EXCLUDE_KEYWORDS.some(kw => text.includes(kw.toLowerCase()))
   return included && !excluded
@@ -73,29 +63,27 @@ exports.main = async (event) => {
     return { code: 400, message: '缺少定位信息' }
   }
 
-  // 支持多关键词并行搜索，提高覆盖率
-  const searchKeywords = keyword ? [keyword] : ['棋牌室', '麻将馆']
+  // 多关键词并行搜索，覆盖棋牌室和茶室
+  const searchKeywords = keyword ? [keyword] : ['棋牌室', '麻将馆', '茶室', '茶馆']
   const pageIndex = page || 1
   const radius = 3000 // 3 公里范围
-  const apiPath = '/ws/place/v1/search'
+  const pageSize = 25
 
   /**
-   * 单次搜索请求
+   * 单次高德 POI 周边搜索
    */
   async function doSearch(queryWord) {
-    const params = {
-      boundary: `nearby(${latitude},${longitude},${radius})`,
-      key: MAP_KEY,
-      orderby: '_distance',
-      page_index: String(pageIndex),
-      page_size: '20',
-      query: queryWord
-    }
-    const sig = calcSig(apiPath, params, MAP_SK)
-    const queryStr = Object.keys(params)
-      .map(k => `${encodeURIComponent(k)}=${encodeURIComponent(params[k])}`)
-      .join('&') + `&sig=${sig}`
-    const url = `https://apis.map.qq.com/ws/place/v1/search?${queryStr}`
+    const params = new URLSearchParams({
+      key: AMAP_KEY,
+      location: `${longitude},${latitude}`,
+      keywords: queryWord,
+      radius: String(radius),
+      offset: String(pageSize),
+      page: String(pageIndex),
+      sortrule: 'distance',
+      extensions: 'all'
+    })
+    const url = `https://restapi.amap.com/v3/place/around?${params.toString()}`
     return httpGet(url)
   }
 
@@ -107,31 +95,35 @@ exports.main = async (event) => {
     const seenIds = new Set()
     const allPlaces = []
     for (const result of results) {
-      if (result.status !== 0) continue
-      for (const item of (result.data || [])) {
-        if (seenIds.has(item.id)) continue
-        seenIds.add(item.id)
+      if (result.status !== '1') continue
+      for (const poi of (result.pois || [])) {
+        if (seenIds.has(poi.id)) continue
+        seenIds.add(poi.id)
+
+        const dist = poi.distance ? parseInt(poi.distance) : 0
+        const lat = poi.location ? parseFloat(poi.location.split(',')[1]) : 0
+        const lng = poi.location ? parseFloat(poi.location.split(',')[0]) : 0
+        const rating = poi.biz_ext && poi.biz_ext.rating ? parseFloat(poi.biz_ext.rating) : 0
+
         allPlaces.push({
-          id: item.id,
-          name: item.title,
-          address: item.address,
-          phone: item.tel || '',
-          distance: item._distance || 0,
-          distanceText: (item._distance || 0) >= 1000
-            ? ((item._distance || 0) / 1000).toFixed(1) + 'km'
-            : (item._distance || 0) + 'm',
-          latitude: item.location ? item.location.lat : 0,
-          longitude: item.location ? item.location.lng : 0,
-          rating: item.rating || 0,
-          category: item.category || ''
+          id: poi.id,
+          name: poi.name,
+          address: poi.address || '',
+          phone: poi.tel || '',
+          distance: dist,
+          distanceText: dist >= 1000 ? (dist / 1000).toFixed(1) + 'km' : dist + 'm',
+          latitude: lat,
+          longitude: lng,
+          rating: rating,
+          category: poi.type || ''
         })
       }
     }
 
-    // 过滤：只保留棋牌/麻将相关地点，排除咖啡店、酒吧等
+    // 过滤：只保留棋牌/茶室相关地点
     let places = allPlaces.filter(isRelevant)
 
-    // 如果过滤后没有结果，放宽条件返回全部（至少排除明显的非棋牌场所）
+    // 如果过滤后没有结果，放宽条件返回全部（排除明显无关场所）
     if (places.length === 0 && allPlaces.length > 0) {
       places = allPlaces.filter(p => {
         const text = ((p.name || '') + (p.category || '')).toLowerCase()

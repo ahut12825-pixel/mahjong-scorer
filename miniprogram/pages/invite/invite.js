@@ -48,7 +48,7 @@ Page({
     return {
       title: `来打牌！房间号 ${this.data.roomCode}`,
       path: `/pages/room/room?roomCode=${this.data.roomCode}`,
-      imageUrl: '/images/app-icon.png'
+      imageUrl: '/images/app-icon.jpg'
     }
   }
 })

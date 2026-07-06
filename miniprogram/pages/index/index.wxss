@@ -497,124 +497,101 @@
   box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.06);
 }
 
-.year-header {
-  display: flex;
-  align-items: center;
-  padding: 16rpx 0 12rpx;
+.section-count {
+  font-size: 24rpx;
+  color: #999;
 }
 
-.year-dot {
-  width: 14rpx;
-  height: 14rpx;
-  border-radius: 50%;
-  background: #999;
-  margin-right: 16rpx;
-}
-
-.year-text {
-  font-size: 28rpx;
-  font-weight: bold;
-  color: #666;
+.history-list {
+  border-top: 1rpx solid #f0f0f0;
 }
 
 .history-item {
-  padding: 16rpx 0;
-  border-bottom: 1rpx solid #f0f0f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24rpx 0;
+  border-bottom: 1rpx solid #f5f5f5;
 }
 
 .history-item:last-child {
   border-bottom: none;
 }
 
-.history-top {
+.history-item:active {
+  background: #f9f9f9;
+}
+
+.history-left {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+  flex: 1;
+  min-width: 0;
+}
+
+.history-room-line {
+  display: flex;
+  align-items: center;
+}
+
+.history-room {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #333;
+  letter-spacing: 2rpx;
+}
+
+.history-meta-line {
   display: flex;
   align-items: center;
   gap: 12rpx;
-  margin-bottom: 8rpx;
-  flex-wrap: wrap;
-}
-
-.history-dot {
-  width: 10rpx;
-  height: 10rpx;
-  border-radius: 50%;
-  background: #e53935;
-  flex-shrink: 0;
 }
 
 .history-time {
   font-size: 24rpx;
   color: #999;
-  flex-shrink: 0;
 }
 
-.history-room {
-  font-size: 24rpx;
-  color: #666;
-  flex-shrink: 0;
+.history-saved-badge {
+  display: inline-flex;
+  align-items: center;
+  background: #e8f5e9;
+  padding: 2rpx 12rpx;
+  border-radius: 6rpx;
 }
 
-.history-tag {
+.history-saved-badge text {
+  font-size: 20rpx;
+  color: #2e7d32;
+  font-weight: 500;
+}
+
+.history-right {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
-  justify-content: center;
-  min-width: 40rpx;
-  padding: 4rpx 10rpx;
-  border-radius: 6rpx;
-  flex-shrink: 0;
-}
-
-.history-tag text {
-  font-size: 22rpx;
-  font-weight: 500;
-  color: #fff;
-  line-height: 1;
-  word-break: keep-all;
-  white-space: nowrap;
-}
-
-.tag-win {
-  background: #e53935;
-}
-
-.tag-loss {
-  background: #4caf50;
 }
 
 .history-score {
-  font-size: 30rpx;
+  font-size: 32rpx;
   font-weight: bold;
-  margin-left: auto;
-  flex-shrink: 0;
   word-break: keep-all;
   white-space: nowrap;
 }
 
 .score-pos {
-  color: #e53935;
+  color: #2e7d32;
 }
 
 .score-neg {
-  color: #4caf50;
-}
-
-.history-players {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8rpx;
-  max-width: 100%;
-  overflow: hidden;
-}
-
-.player-tag {
-  font-size: 22rpx;
-  color: #999;
+  color: #e53935;
 }
 
 .history-end {
   text-align: center;
-  padding: 30rpx 0 10rpx;
-  color: #ccc;
+  padding: 24rpx 0 8rpx;
+  color: #bbb;
   font-size: 24rpx;
 }
 

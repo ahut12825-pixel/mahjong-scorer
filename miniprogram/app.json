@@ -3,7 +3,8 @@
     "pages/index/index",
     "pages/room/room",
     "pages/profile/profile",
-    "pages/invite/invite"
+    "pages/invite/invite",
+    "pages/record-detail/record-detail"
   ],
   "window": {
     "navigationBarTitleText": "胡了没",

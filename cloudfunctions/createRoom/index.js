@@ -13,14 +13,9 @@ const BUILTIN_PRESETS = {
   custom:     { name: '自由玩法', quickScores: [10, 20, 50, 100] }
 }
 
-// 生成4位随机房间编号
+// 生成4位随机数字房间编号（1000-9999）
 function generateRoomCode() {
-  const chars = 'abcdefghijkmnpqrstuvwxyz23456789'
-  let code = ''
-  for (let i = 0; i < 4; i++) {
-    code += chars.charAt(Math.floor(Math.random() * chars.length))
-  }
-  return code
+  return String(Math.floor(Math.random() * 9000) + 1000)
 }
 
 exports.main = async (event, context) => {

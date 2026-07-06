@@ -342,7 +342,7 @@ Page({
     wx.showToast({ title: `已选: ${name}`, icon: 'none' })
   },
 
-  // ===== 附近棋牌室（高德地图） =====
+  // ===== 附近棋牌室 =====
   onToggleNearby() {
     if (this.data.nearbyLoading) return
 
@@ -933,7 +933,7 @@ Page({
     // 海报预览中 → 分享战绩海报（用上半部分缩略图作为卡片封面）
     if (this.data.showPosterPreview) {
       const room = this._posterRoomData
-      const thumbImg = this._posterThumbPath || this.data.posterTempPath || '/images/app-icon.png'
+      const thumbImg = this._posterThumbPath || this.data.posterTempPath || '/images/app-icon.jpg'
       if (room) {
         return {
           title: `我的战绩 - 房间号 ${room.roomCode}`,
@@ -952,7 +952,7 @@ Page({
     return {
       title: `${userInfo.nickname || '我'}的战绩 - 总积分${stats.totalScore || 0}`,
       path: '/pages/index/index',
-      imageUrl: '/images/app-icon.png'
+      imageUrl: '/images/app-icon.jpg'
     }
   },
 
@@ -963,19 +963,19 @@ Page({
         return {
           title: `我的战绩 - 房间号 ${room.roomCode}`,
           query: `roomCode=${room.roomCode}`,
-          imageUrl: '/images/app-icon.png'
+          imageUrl: '/images/app-icon.jpg'
         }
       }
       return {
         title: '我在「胡了没」的战绩，来看看吧！',
-        imageUrl: '/images/app-icon.png'
+        imageUrl: '/images/app-icon.jpg'
       }
     }
     const stats = this.data.stats || {}
     const userInfo = this.data.userInfo || {}
     return {
       title: `${userInfo.nickname || '胡了没'} - 总积分${stats.totalScore || 0}`,
-      imageUrl: '/images/app-icon.png'
+      imageUrl: '/images/app-icon.jpg'
     }
   }
 })
