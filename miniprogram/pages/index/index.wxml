@@ -162,7 +162,7 @@
 
   <!-- 底部版本信息 -->
   <view class="footer">
-    <text class="footer-text">胡了没 v1.0.0</text>
+    <text class="footer-text" wx:if="{{version}}">胡了没 v{{version}}</text>
   </view>
 
   <!-- 房间选择器弹窗 -->

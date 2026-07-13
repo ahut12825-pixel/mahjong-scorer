@@ -139,6 +139,41 @@
   height: 300rpx;
 }
 
+.qr-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 300rpx;
+  height: 300rpx;
+}
+
+.qr-loading-text {
+  font-size: 28rpx;
+  color: #999;
+}
+
+.qr-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 300rpx;
+  height: 300rpx;
+  padding: 20rpx;
+  text-align: center;
+}
+
+.qr-fallback-text {
+  font-size: 26rpx;
+  color: #999;
+  margin-bottom: 8rpx;
+}
+
+.qr-fallback-sub {
+  font-size: 22rpx;
+  color: #ccc;
+}
+
 /* ===== 转发提示 ===== */
 .share-hint {
   margin-bottom: 40rpx;

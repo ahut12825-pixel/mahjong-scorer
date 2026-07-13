@@ -14,10 +14,15 @@ exports.main = async (event, context) => {
     // ===== 1. 登录/注册 =====
     let user
     let isNew = false
-    const userRes = await db.collection('users').where({ _id: openid }).get()
+    let userDoc = null
+    try {
+      userDoc = await db.collection('users').doc(openid).get()
+    } catch (e) {
+      // doc() throws if not found — treat as new user
+    }
 
-    if (userRes.data.length > 0) {
-      user = userRes.data[0]
+    if (userDoc && userDoc.data) {
+      user = userDoc.data
       // 检查每日活跃（东八区日期）
       const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10)
       if (user.lastActiveDate !== today) {
@@ -76,44 +81,11 @@ exports.main = async (event, context) => {
     ])
 
     const globalRank = globalCountRes.total + 1
-    const friendRank = globalRank
-
-    // ===== 3. 自动归档超时房间（10 分钟） =====
-    const AUTO_ARCHIVE_MS = 10 * 60 * 1000
     const now = Date.now()
-    const staleActiveRooms = roomsRes.data.filter(r => {
-      if (r.status !== 'active') return false
-      const lastActive = new Date(r.updatedAt).getTime()
-      return (now - lastActive) > AUTO_ARCHIVE_MS
-    })
 
-    if (staleActiveRooms.length > 0) {
-      const archivePromises = staleActiveRooms.map(async r => {
-        await db.collection('rooms').doc(r._id).update({
-          data: {
-            status: 'archived',
-            archivedAt: db.serverDate(),
-            archivedReason: 'auto_timeout',
-            updatedAt: db.serverDate()
-          }
-        })
-        const members = r.members || []
-        const statsUpdates = members.map(m => {
-          const score = m.score || 0
-          const update = { games: _.inc(1) }
-          if (score > 0) update.wins = _.inc(1)
-          else update.losses = _.inc(1)
-          return db.collection('users').where({ _id: m.userId }).update({ data: update })
-        })
-        await Promise.all(statsUpdates)
-      })
-      await Promise.all(archivePromises)
-    }
-
-    // 提取活跃房间（排除已归档的）
-    const staleIds = new Set(staleActiveRooms.map(r => r._id))
+    // 提取活跃房间
     const activeRooms = roomsRes.data
-      .filter(r => r.status === 'active' && !staleIds.has(r._id))
+      .filter(r => r.status === 'active')
       .map(r => ({
         roomId: r._id,
         roomCode: r.roomCode,
@@ -133,7 +105,6 @@ exports.main = async (event, context) => {
           const archivedTime = new Date(r.archivedAt).getTime()
           return (now - archivedTime) < ARCHIVE_NOTIFY_MS
         }
-        if (staleIds.has(r._id)) return true
         return false
       })
       .map(r => ({
@@ -162,7 +133,6 @@ exports.main = async (event, context) => {
         losses: user.losses || 0,
         games: totalGames,
         winRate,
-        friendRank: friendRank || '-',
         globalRank,
         winStreak: user.winStreak || 0,
         roomsCreated: user.roomsCreated || 0,
@@ -171,8 +141,7 @@ exports.main = async (event, context) => {
         // 业务数据
         activeRooms,
         recentlyArchived,
-        history: historyRes.data,
-        rooms: roomsRes.data
+        history: historyRes.data
       }
     }
   } catch (err) {

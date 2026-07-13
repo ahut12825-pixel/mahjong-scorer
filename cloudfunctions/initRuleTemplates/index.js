@@ -12,9 +12,7 @@ const SYSTEM_TEMPLATES = [
     quickScores: [10, 20, 50, 100],
     teaFund: { percentage: 0, upperLimit: 0 },
     description: '血战到底，一家胡了继续打',
-    isDefault: true,
-    createdAt: db.serverDate(),
-    updatedAt: db.serverDate()
+    isDefault: true
   },
   {
     userId: 'system',
@@ -23,9 +21,7 @@ const SYSTEM_TEMPLATES = [
     quickScores: [1, 2, 4, 8],
     teaFund: { percentage: 0, upperLimit: 0 },
     description: '81番种，按番计分',
-    isDefault: false,
-    createdAt: db.serverDate(),
-    updatedAt: db.serverDate()
+    isDefault: false
   },
   {
     userId: 'system',
@@ -34,9 +30,7 @@ const SYSTEM_TEMPLATES = [
     quickScores: [5, 10, 20, 50],
     teaFund: { percentage: 0, upperLimit: 0 },
     description: '推倒胡，鸡平胡',
-    isDefault: false,
-    createdAt: db.serverDate(),
-    updatedAt: db.serverDate()
+    isDefault: false
   },
   {
     userId: 'system',
@@ -45,9 +39,7 @@ const SYSTEM_TEMPLATES = [
     quickScores: [10, 20, 50, 100],
     teaFund: { percentage: 0, upperLimit: 0 },
     description: '转转麻将，可抓鸟',
-    isDefault: false,
-    createdAt: db.serverDate(),
-    updatedAt: db.serverDate()
+    isDefault: false
   },
   {
     userId: 'system',
@@ -56,9 +48,7 @@ const SYSTEM_TEMPLATES = [
     quickScores: [5, 10, 20, 50],
     teaFund: { percentage: 0, upperLimit: 0 },
     description: '游金、金龙',
-    isDefault: false,
-    createdAt: db.serverDate(),
-    updatedAt: db.serverDate()
+    isDefault: false
   },
   {
     userId: 'system',
@@ -67,9 +57,7 @@ const SYSTEM_TEMPLATES = [
     quickScores: [10, 20, 50, 100],
     teaFund: { percentage: 0, upperLimit: 0 },
     description: '自定义规则',
-    isDefault: false,
-    createdAt: db.serverDate(),
-    updatedAt: db.serverDate()
+    isDefault: false
   }
 ]
 
@@ -88,11 +76,13 @@ exports.main = async () => {
         continue
       }
     } catch (err) {
-      // 集合不存在，继续插入
+      console.warn('检查模板存在性失败:', err.message)
     }
 
     try {
-      const res = await db.collection('ruleTemplates').add({ data: tpl })
+      const res = await db.collection('ruleTemplates').add({
+        data: { ...tpl, createdAt: db.serverDate(), updatedAt: db.serverDate() }
+      })
       results.push({ presetId: tpl.presetId, status: 'created', id: res._id })
     } catch (err) {
       results.push({ presetId: tpl.presetId, status: 'error', message: err.message })

@@ -4,6 +4,8 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
 const db = cloud.database()
 
 exports.main = async (event, context) => {
+  if (event.action === 'ping') return { code: 0, data: 'pong' }
+
   const wxContext = cloud.getWXContext()
   const openid = wxContext.OPENID
   const { roomId, toUserId, score } = event

@@ -87,7 +87,7 @@ Page({
     showPosterPreview: false,
     posterTempPath: '',
     // 版本号
-    version: '1.2.0'
+    version: ''
   },
 
   _originalNickname: '',
@@ -95,14 +95,12 @@ Page({
   onShow() {
     this.loadProfile()
     this.loadRuleTemplates()
-    // 读取小程序真实版本号
+    // 读取小程序版本号
     try {
       const accountInfo = wx.getAccountInfoSync()
       const version = accountInfo.miniProgram.version
       if (version) this.setData({ version })
-    } catch (e) {
-      // 静默失败，使用默认版本号
-    }
+    } catch (e) {}
   },
 
   onHide() {

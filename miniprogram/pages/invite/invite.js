@@ -1,9 +1,12 @@
 // pages/invite/invite.js
+const cloud = require('../../utils/cloud')
+
 Page({
   data: {
     roomId: '',
     roomCode: '',
-    qrUrl: '/images/poster-qr.jpg',
+    qrUrl: '',
+    qrLoading: true,
     statusBarHeight: 20
   },
 
@@ -14,6 +17,28 @@ Page({
       roomCode: options.roomCode || '',
       statusBarHeight: sysInfo.statusBarHeight || 20
     })
+    // 生成真实小程序码
+    this._loadQrCode()
+  },
+
+  async _loadQrCode() {
+    const { roomCode } = this.data
+    if (!roomCode) {
+      this.setData({ qrLoading: false })
+      return
+    }
+    try {
+      const res = await cloud.getInviteQR(roomCode)
+      if (res.code === 0 && res.tempFileURL) {
+        this.setData({ qrUrl: res.tempFileURL, qrLoading: false })
+      } else {
+        console.warn('获取小程序码失败:', res.message)
+        this.setData({ qrLoading: false })
+      }
+    } catch (err) {
+      console.error('获取小程序码异常:', err)
+      this.setData({ qrLoading: false })
+    }
   },
 
   // 复制房间号

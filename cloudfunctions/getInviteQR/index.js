@@ -7,6 +7,9 @@ exports.main = async (event, context) => {
   if (!roomCode) {
     return { code: 400, message: '缺少 roomCode' }
   }
+  if (!/^\d{4}$/.test(roomCode)) {
+    return { code: 400, message: '房间号格式错误' }
+  }
 
   try {
     // 使用 wxacode.get，path 直接携带 roomCode 查询参数

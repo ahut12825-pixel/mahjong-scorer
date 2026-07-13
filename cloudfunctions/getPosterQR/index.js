@@ -23,8 +23,7 @@ exports.main = async (event, context) => {
       })
       return {
         code: 0,
-        fileID: upload.fileID,
-        tempFilePath: upload.fileID
+        fileID: upload.fileID
       }
     }
 

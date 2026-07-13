@@ -36,8 +36,9 @@ async function handleUpdateProfile(event, openid) {
   await db.collection('users').where({ _id: openid }).update({ data: userUpdate })
 
   // 同步所有活跃房间
+  // NOTE: 逐个房间更新，若房间数量较多可考虑改用批量 update 或聚合操作优化
   const roomsRes = await db.collection('rooms')
-    .where({ 'members.userId': openid, status: _.eq('active') })
+    .where({ 'members.userId': openid, status: 'active' })
     .limit(50)
     .get()
 

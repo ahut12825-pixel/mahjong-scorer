@@ -123,6 +123,15 @@ function getDb() {
   return db
 }
 
+/**
+ * 生成房间邀请小程序码
+ * @param {string} roomCode - 房间编号
+ * @returns {Promise<{code: number, fileID?: string, tempFileURL?: string, message?: string}>}
+ */
+function getInviteQR(roomCode) {
+  return callCloud('getInviteQR', { roomCode })
+}
+
 module.exports = {
   callCloud,
   appInit,
@@ -136,5 +145,6 @@ module.exports = {
   unlockAchievement,
   getRuleTemplates,
   saveRuleTemplate,
+  getInviteQR,
   getDb
 }

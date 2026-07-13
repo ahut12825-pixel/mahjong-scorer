@@ -6,6 +6,16 @@
     <text>加载中...</text>
   </view>
 
+  <scroll-view
+    scroll-y
+    class="room-scroll"
+    refresher-enabled
+    refresher-triggered="{{refreshing}}"
+    bindrefresherrefresh="onPullDownRefresh"
+    enhanced
+    show-scrollbar="{{false}}"
+  >
+
   <!-- 红色头部 -->
   <view class="room-header">
     <view class="header-nav">
@@ -29,9 +39,6 @@
       </view>
       <!-- 操作按钮行 -->
       <view class="action-buttons">
-        <view class="action-btn pink" bindtap="onToggleSound">
-          <text>{{soundEnabled ? '播报开' : '播报关'}}</text>
-        </view>
         <view class="action-btn pink" bindtap="onShowQr">
           <text>邀请</text>
         </view>
@@ -60,36 +67,30 @@
   </view>
 
   <!-- 当前成员区 -->
-  <view class="card members-card">
-    <view class="card-title">当前房间成员</view>
-    <scroll-view scroll-x class="members-scroll" enhanced show-scrollbar="{{false}}">
-      <view class="members-row">
-        <view
-          class="member-item {{myInfo && myInfo.userId === item.userId ? 'member-self' : ''}}"
-          wx:for="{{members}}"
-          wx:key="userId"
-          bindtap="onMemberTap"
-          data-member="{{item}}"
-        >
-          <view class="avatar-wrap">
-            <image
-              class="member-avatar"
-              src="{{item.avatarUrl || '/images/default-avatar.jpg'}}"
-              mode="aspectFill"
-            />
-            <view class="self-tag" wx:if="{{myInfo && myInfo.userId === item.userId}}">
-              <text>我</text>
-            </view>
-          </view>
-          <view class="member-info">
-            <text class="member-name">{{item.nickname || '玩家'}}</text>
-            <text class="member-score {{item.score >= 0 ? 'score-pos' : 'score-neg'}}">
-              {{item.score >= 0 ? '+' : ''}}{{item.score}}
-            </text>
-          </view>
+  <view class="members-section">
+    <view class="section-title">当前房间成员</view>
+    <view class="members-grid" wx:if="{{members.length > 0}}">
+      <view
+        class="member-card {{myInfo && myInfo.userId === item.userId ? 'member-card-self' : ''}} {{roomData && roomData.ownerId === item.userId ? 'member-card-owner' : ''}}"
+        wx:for="{{members}}"
+        wx:key="userId"
+        bindtap="onMemberTap"
+        data-member="{{item}}"
+      >
+        <view class="self-badge" wx:if="{{myInfo && myInfo.userId === item.userId}}">我</view>
+        <view class="member-card-avatar-wrap">
+          <image
+            class="member-card-avatar"
+            src="{{item.avatarUrl || '/images/default-avatar.jpg'}}"
+            mode="aspectFill"
+          />
         </view>
+        <text class="member-card-name">{{item.nickname || '玩家'}}</text>
+        <text class="member-card-score {{item.score >= 0 ? 'score-pos' : 'score-neg'}}">
+          {{item.score >= 0 ? '+' : ''}}{{item.score}}
+        </text>
       </view>
-    </scroll-view>
+    </view>
     <view class="members-tip" wx:if="{{members.length === 0}}">
       <text>点击上方「邀请」按钮邀请好友加入</text>
     </view>
@@ -108,38 +109,51 @@
         <text class="empty-hint">点击成员头像开始记录积分</text>
       </view>
 
-      <view class="log-item" wx:for="{{scoreLogs}}" wx:key="_id">
+      <!-- 流水记录列表 -->
+      <block wx:for="{{scoreLogs}}" wx:key="_id" wx:for-item="item">
+        <!-- 轮次分隔线（时间间隔 ≥ 10 分钟） -->
+        <view class="log-round-divider" wx:if="{{item._newRound}}">
+          <view class="round-divider-line"></view>
+          <text class="round-divider-text">第 {{item._round}} 轮</text>
+          <view class="round-divider-line"></view>
+        </view>
         <!-- 结算日志 -->
-        <view class="log-settle" wx:if="{{item.type === 'settle'}}">
-          <view class="settle-left">
-            <text class="settle-icon">🔄</text>
-            <text class="settle-text">{{item.fromUser.nickname || '未知'}} 发起了结算归零</text>
+        <view class="log-item" wx:if="{{item.type === 'settle'}}">
+          <view class="log-settle">
+            <view class="settle-left">
+              <text class="settle-icon">🔄</text>
+              <text class="settle-text">{{item.fromUser.nickname || '未知'}} 结算归零</text>
+            </view>
+            <text class="settle-time">{{item.timeStr}}</text>
           </view>
-          <text class="settle-time">{{item.timeStr}}</text>
         </view>
         <!-- 普通计分日志 -->
-        <view class="log-main" wx:else>
-          <view class="log-left">
-            <view class="log-dot {{item.score >= 0 ? 'dot-pos' : 'dot-neg'}}"></view>
-            <view class="log-info">
-              <view class="log-names">
-                <text class="log-from">{{item.fromUser.nickname || '未知'}}</text>
-                <text class="log-arrow">→</text>
-                <text class="log-to">{{item.toUser.nickname || '未知'}}</text>
+        <view class="log-item" wx:else>
+          <view class="log-main">
+            <view class="log-left">
+              <view class="log-dot {{item.score >= 0 ? 'dot-pos' : 'dot-neg'}}"></view>
+              <view class="log-info">
+                <view class="log-names">
+                  <text class="log-from">{{item.fromUser.nickname || '未知'}}</text>
+                  <text class="log-arrow">→</text>
+                  <text class="log-to">{{item.toUser.nickname || '未知'}}</text>
+                </view>
+                <text class="log-time">{{item.timeStr || ''}}</text>
               </view>
-              <text class="log-time">{{item.timeStr || ''}}</text>
             </view>
+            <text class="log-score {{item.score >= 0 ? 'score-pos' : 'score-neg'}}">
+              {{item.score >= 0 ? '+' : ''}}{{item.score}}
+            </text>
           </view>
-          <text class="log-score {{item.score >= 0 ? 'score-pos' : 'score-neg'}}">
-            {{item.score >= 0 ? '+' : ''}}{{item.score}}
-          </text>
         </view>
-      </view>
+      </block>
     </scroll-view>
   </view>
 
   <!-- 底部安全区 -->
   <view class="bottom-space"></view>
+
+  </scroll-view>
 
   <!-- 计分弹窗 -->
   <score-modal
@@ -179,12 +193,6 @@
         <text class="settings-value">{{myInfo.nickname || '未设置'}}  ></text>
       </view>
 
-      <!-- 音效开关 -->
-      <view class="settings-item" bindtap="onToggleSound">
-        <text class="settings-label">音效</text>
-        <switch checked="{{soundEnabled}}" color="#e53935" />
-      </view>
-
       <!-- 结束房间（仅房主可见） -->
       <view class="settings-item warn" wx:if="{{isOwner}}" bindtap="onCloseRoom">
         <text>结束房间</text>
@@ -204,16 +212,29 @@
   <!-- 昵称编辑浮层 -->
   <view class="nickname-overlay" wx:if="{{editingNickname}}" bindtap="onCancelNickname">
     <view class="nickname-modal" catchtap="">
-      <view class="nickname-modal-title">修改昵称</view>
-      <input
-        class="nickname-modal-input"
-        value="{{newNickname}}"
-        bindinput="onNicknameInput"
-        bindconfirm="onNicknameConfirm"
-        maxlength="12"
-        focus="{{nicknameFocus}}"
-        placeholder="请输入昵称"
-      />
+      <!-- 标题行：关闭按钮 + 标题 -->
+      <view class="nickname-header">
+        <text class="nickname-modal-title">修改昵称</text>
+        <view class="nickname-close" bindtap="onCancelNickname">
+          <text>×</text>
+        </view>
+      </view>
+      <!-- 输入框外壳（view 提供视觉样式，input 本身透明无边框） -->
+      <view class="nickname-input-shell">
+        <input
+          class="nickname-modal-input"
+          value="{{newNickname}}"
+          bindinput="onNicknameInput"
+          bindconfirm="onNicknameConfirm"
+          maxlength="12"
+          focus="{{nicknameFocus}}"
+          placeholder="请输入昵称"
+          placeholder-style="color:#c0c0c0;font-size:28rpx"
+        />
+      </view>
+      <!-- 提示文字 -->
+      <text class="nickname-hint">点击自己头像可修改昵称</text>
+      <!-- 按钮组 -->
       <view class="nickname-modal-btns">
         <view class="nickname-modal-btn cancel" bindtap="onCancelNickname">取消</view>
         <view class="nickname-modal-btn confirm" bindtap="onNicknameConfirm">确定</view>

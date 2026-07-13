@@ -21,15 +21,16 @@ Page({
     editingNickname: false,
     newNickname: '',
     nicknameFocus: false,
-    soundEnabled: wx.getStorageSync('soundEnabled') !== false,
     statusBarHeight: 20,
     isOwner: false,
-    showInviteCard: true
+    showInviteCard: true,
+    refreshing: false
   },
 
   _roomWatcher: null,
   _logWatcher: null,
   _navTimers: [],
+  _pollTimer: null,
 
   onLoad(options) {
     let { roomId, roomCode } = options
@@ -76,6 +77,11 @@ Page({
   // 初始化房间（房主创建后进入）
   initRoom(roomId) {
     wx.showLoading({ title: '加载中...', mask: true })
+    // 检查邀请卡片是否已关闭过（按房间记忆）
+    const inviteClosed = wx.getStorageSync(`inviteCardClosed_${roomId}`)
+    if (inviteClosed) {
+      this.setData({ showInviteCard: false })
+    }
     // 先拉一次房间数据
     db.collection('rooms').doc(roomId).get().then(res => {
       wx.hideLoading()
@@ -90,6 +96,7 @@ Page({
       this.setMyInfo(room.members)
       this.startRoomWatch(roomId)
       this.startLogWatch(roomId)
+      this.startPolling(roomId)
       this.refreshAvatars()
       // 初始化底部 Banner 广告
       adUtil.initBannerAd(this, { bottom: 20 })
@@ -175,13 +182,22 @@ Page({
       limit: 50,
       label: 'LogWatch',
       onChange: (snapshot) => {
-        this.setData({ scoreLogs: snapshot.docs || [] })
+        const logs = (snapshot.docs || []).slice().sort((a, b) => {
+          const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0
+          const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0
+          return tb - ta
+        })
+        this.setData({ scoreLogs: logs })
         this._refreshLogNicknames()
       }
     })
   },
 
   closeWatchers() {
+    if (this._pollTimer) {
+      clearInterval(this._pollTimer)
+      this._pollTimer = null
+    }
     if (this._roomWatcher) {
       this._roomWatcher.close()
       this._roomWatcher = null
@@ -230,6 +246,66 @@ Page({
     }
   },
 
+  // 定时轮询兜底（10秒一次，防止 watcher 断连后数据不更新）
+  startPolling(roomId) {
+    if (this._pollTimer) {
+      clearInterval(this._pollTimer)
+    }
+    this._pollTimer = setInterval(() => {
+      this.pollRoomData(roomId)
+    }, 10000)
+  },
+
+  // 轮询拉取最新房间数据和计分日志
+  async pollRoomData(roomId) {
+    if (!roomId) return
+    try {
+      const [roomRes, logsRes] = await Promise.all([
+        db.collection('rooms').doc(roomId).get(),
+        db.collection('scoreLogs')
+          .where({ roomId })
+          .orderBy('createdAt', 'desc')
+          .limit(50)
+          .get()
+      ])
+
+      const room = roomRes.data
+      if (room) {
+        this.setData({
+          roomData: room,
+          members: room.members || []
+        })
+        this.setMyInfo(room.members)
+      }
+
+      const logs = (logsRes.data || []).sort((a, b) => {
+        const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0
+        const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0
+        return tb - ta
+      })
+      this.setData({ scoreLogs: logs })
+      this._refreshLogNicknames()
+    } catch (err) {
+      console.error('轮询刷新失败:', err)
+    }
+  },
+
+  // 下拉刷新（scroll-view refresher）
+  async onPullDownRefresh() {
+    if (this.data.refreshing) return
+    this.setData({ refreshing: true })
+    const roomId = this.data.roomId
+    try {
+      await this.pollRoomData(roomId)
+      await this.refreshAvatars()
+    } catch (err) {
+      console.error('下拉刷新失败:', err)
+      wx.showToast({ title: '刷新失败', icon: 'none' })
+    } finally {
+      this.setData({ refreshing: false })
+    }
+  },
+
   // 点击其他成员头像 → 计分
   onMemberTap(e) {
     const member = e.currentTarget.dataset.member
@@ -271,16 +347,6 @@ Page({
     this.setData({ showSettings: false })
   },
 
-  onToggleSound() {
-    const enabled = !this.data.soundEnabled
-    this.setData({ soundEnabled: enabled })
-    wx.setStorageSync('soundEnabled', enabled)
-    wx.showToast({
-      title: enabled ? '音效已开启' : '音效已关闭',
-      icon: 'none'
-    })
-  },
-
   // 显示设置面板
   onShowSettings() {
     this.setData({ showSettings: true })
@@ -298,6 +364,10 @@ Page({
 
   onCloseInviteCard() {
     this.setData({ showInviteCard: false })
+    const roomId = this.data.roomId
+    if (roomId) {
+      wx.setStorageSync(`inviteCardClosed_${roomId}`, true)
+    }
   },
 
   async onChooseAvatar(e) {
@@ -370,7 +440,7 @@ Page({
     }
 
     // Save old nickname for rollback on failure
-    const oldNickname = this.data.myInfo.nickname
+    const oldNickname = this.data.myInfo ? this.data.myInfo.nickname : ''
 
     // 先更新本地数据，页面立即响应
     const members = this.data.members.map(m => {
@@ -408,23 +478,24 @@ Page({
     }
   },
 
-  // 用当前成员列表的最新昵称刷新流水记录显示（带脏检查，避免无效更新）
+  // 用当前成员列表刷新流水昵称 + 按时间间隔划分轮次，合并为一次 setData
   _refreshLogNicknames() {
     const logs = this.data.scoreLogs
     if (!logs || logs.length === 0) return
+
     const members = this.data.members || []
     const nicknameMap = {}
     members.forEach(m => {
       nicknameMap[m.userId] = m.nickname
     })
 
-    // 脏检查：如果所有日志的昵称都没变，跳过 setData
-    let changed = false
-    const updated = logs.map(log => {
+    // 1. 刷新昵称
+    let nicknameChanged = false
+    const nickUpdated = logs.map(log => {
       const fromNick = nicknameMap[log.fromUser.userId]
       const toNick = nicknameMap[log.toUser.userId]
-      if (fromNick !== undefined && fromNick !== log.fromUser.nickname) changed = true
-      if (toNick !== undefined && toNick !== log.toUser.nickname) changed = true
+      if (fromNick !== undefined && fromNick !== log.fromUser.nickname) nicknameChanged = true
+      if (toNick !== undefined && toNick !== log.toUser.nickname) nicknameChanged = true
       if (fromNick !== undefined || toNick !== undefined) {
         return {
           ...log,
@@ -434,8 +505,27 @@ Page({
       }
       return log
     })
-    if (changed) {
-      this.setData({ scoreLogs: updated })
+
+    // 2. 划分轮次
+    const GAP = 10 * 60 * 1000
+    let round = 1
+    const grouped = nickUpdated.map((log, i) => {
+      let isNewRound = false
+      if (i > 0) {
+        const cur = log.createdAt ? new Date(log.createdAt).getTime() : 0
+        const prev = nickUpdated[i - 1].createdAt ? new Date(nickUpdated[i - 1].createdAt).getTime() : 0
+        if (prev - cur >= GAP) {
+          round++
+          isNewRound = true
+        }
+      }
+      return { ...log, _round: round, _newRound: isNewRound }
+    })
+
+    // 仅在昵称有变化或轮次标记需要更新时 setData
+    if (nicknameChanged || this._roundVersion !== round) {
+      this._roundVersion = round
+      this.setData({ scoreLogs: grouped })
     }
   },
 

@@ -33,7 +33,14 @@
     <!-- 二维码区域 -->
     <view class="qr-section">
       <view class="qr-box">
-        <image class="qr-img" src="{{qrUrl}}" mode="aspectFit" />
+        <image wx:if="{{qrUrl}}" class="qr-img" src="{{qrUrl}}" mode="aspectFit" />
+        <view wx:elif="{{qrLoading}}" class="qr-loading">
+          <text class="qr-loading-text">生成中...</text>
+        </view>
+        <view wx:else class="qr-fallback">
+          <text class="qr-fallback-text">二维码生成失败</text>
+          <text class="qr-fallback-sub">请复制房间号或转发给好友</text>
+        </view>
       </view>
     </view>
 

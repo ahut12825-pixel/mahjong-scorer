@@ -5,11 +5,14 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
 const db = cloud.database()
 const _ = db.command
 
-// 自动归档超时时间：30 分钟
-const AUTO_ARCHIVE_MS = 30 * 60 * 1000
+// 自动归档超时时间：2 小时
+const AUTO_ARCHIVE_MS = 2 * 60 * 60 * 1000
 
 // 单次批量处理上限，防止云函数超时
 const BATCH_LIMIT = 100
+
+// 最大循环次数，防止无限循环
+const MAX_RETRY_LIMIT = 100
 
 exports.main = async (event, context) => {
   // 定时触发器不携带 OPENID，此函数仅由定时器调用
@@ -18,9 +21,11 @@ exports.main = async (event, context) => {
 
   let totalArchived = 0
   let hasMore = true
+  let retryCount = 0
 
   try {
-    while (hasMore) {
+    while (hasMore && retryCount < MAX_RETRY_LIMIT) {
+      retryCount++
       // 查询超时且仍为 active 的房间
       const res = await db.collection('rooms')
         .where({

@@ -37,7 +37,8 @@ Page({
     currentTime: '--:--',
     currentDate: '',
     greeting: '',
-    statusBarHeight: 20
+    statusBarHeight: 20,
+    version: ''
   },
 
   _timer: null,
@@ -46,7 +47,12 @@ Page({
   onLoad() {
     // 获取状态栏高度（自定义导航栏需要）
     const sysInfo = wx.getSystemInfoSync()
-    this.setData({ statusBarHeight: sysInfo.statusBarHeight || 20 })
+    let version = ''
+    try {
+      const accountInfo = wx.getAccountInfoSync()
+      version = accountInfo.miniProgram.version || ''
+    } catch (e) {}
+    this.setData({ statusBarHeight: sysInfo.statusBarHeight || 20, version })
     this.updateTime()
     this.initUser()
     // 冷启动展示开屏广告（插屏实现，仅首次展示一次）

@@ -46,10 +46,17 @@ async function handleCreate(event, openid) {
 
   let roomCode = generateRoomCode()
   let exists = true
+  let attempts = 0
   while (exists) {
     const check = await db.collection('rooms').where({ roomCode, status: 'active' }).get()
     exists = check.data.length > 0
-    if (exists) roomCode = generateRoomCode()
+    if (exists) {
+      roomCode = generateRoomCode()
+      attempts++
+      if (attempts >= 100) {
+        return { code: 500, message: '房间号已用完，请稍后再试' }
+      }
+    }
   }
 
   const room = {
@@ -103,7 +110,7 @@ async function handleJoin(event, openid) {
   }
 
   if (room.members.some(m => m.userId === openid)) {
-    await transaction.commit()
+    await transaction.rollback()
     return { code: 0, data: { roomId, roomCode, room } }
   }
 
@@ -212,7 +219,7 @@ async function handleClose(event, openid) {
       const score = m.score || 0
       const update = { games: _.inc(1) }
       if (score > 0) update.wins = _.inc(1)
-      else update.losses = _.inc(1)
+      else if (score < 0) update.losses = _.inc(1)
       return transaction.collection('users').where({ _id: m.userId }).update({ data: update })
     })
     await Promise.all(statsUpdates)

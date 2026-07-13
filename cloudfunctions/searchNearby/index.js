@@ -6,7 +6,7 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
 
 // ====== 高德地图 Key ======
 // https://console.amap.com → 应用管理 → 创建应用 → 添加 Key（Web服务）
-const AMAP_KEY = 'aa2db61be81626e317d926c3d48948f7'
+const AMAP_KEY = process.env.AMAP_KEY || ''
 // =========================
 
 // ====== 搜索过滤关键词 ======
@@ -32,7 +32,12 @@ const EXCLUDE_KEYWORDS = [
  */
 function httpGet(url) {
   return new Promise((resolve, reject) => {
-    https.get(url, res => {
+    const req = https.get(url, res => {
+      if (res.statusCode !== 200) {
+        res.resume() // consume response to free memory
+        reject(new Error(`HTTP ${res.statusCode}`))
+        return
+      }
       let data = ''
       res.on('data', chunk => { data += chunk })
       res.on('end', () => {
@@ -42,7 +47,9 @@ function httpGet(url) {
           reject(new Error('JSON parse error: ' + data.substring(0, 200)))
         }
       })
-    }).on('error', reject)
+    })
+    req.on('error', reject)
+    req.setTimeout(10000, () => { req.destroy(); reject(new Error('请求超时')) })
   })
 }
 
@@ -61,6 +68,12 @@ exports.main = async (event) => {
 
   if (!latitude || !longitude) {
     return { code: 400, message: '缺少定位信息' }
+  }
+  if (!AMAP_KEY) {
+    return { code: 500, message: 'AMAP_KEY 未配置' }
+  }
+  if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+    return { code: 400, message: '坐标范围无效' }
   }
 
   // 多关键词并行搜索，覆盖棋牌室和茶室

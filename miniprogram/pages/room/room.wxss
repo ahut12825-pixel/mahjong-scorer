@@ -7,6 +7,12 @@
   overflow-x: hidden;
 }
 
+/* 主内容滚动区域（支持下拉刷新） */
+.room-scroll {
+  height: calc(100vh - var(--status-bar-height, 20px));
+  height: 100vh;
+}
+
 /* ===== 加载遮罩 ===== */
 .loading-mask {
   position: fixed;
@@ -254,103 +260,104 @@
   font-size: 32rpx;
 }
 
-/* ===== 成员卡片 ===== */
-.members-card {
-  padding-bottom: 20rpx;
+/* ===== 成员网格卡片区 ===== */
+.members-section {
+  margin: 24rpx 30rpx 0;
 }
 
-.members-scroll {
-  width: 100%;
-  white-space: nowrap;
-  margin-top: 8rpx;
+.section-title {
+  font-size: 30rpx;
+  font-weight: bold;
+  color: #333;
+  margin-bottom: 20rpx;
 }
 
-.members-row {
-  display: inline-flex;
-  gap: 24rpx;
-  padding: 8rpx 0 16rpx;
+.members-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
 }
 
-.member-item {
+.member-card {
+  position: relative;
+  width: calc((100% - 32rpx) / 3);
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 24rpx 0 20rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: 140rpx;
-  flex-shrink: 0;
+  box-shadow: 0 2rpx 12rpx rgba(0,0,0,0.05);
+  box-sizing: border-box;
+  border: 3rpx solid transparent;
 }
 
-.member-item:active {
-  opacity: 0.7;
+.member-card:active {
+  opacity: 0.85;
 }
 
-.avatar-wrap {
-  position: relative;
+.member-card-self {
+  border-color: #e53935;
+}
+
+.member-card-owner {
+  border-color: #ff9800;
+}
+
+.self-badge {
+  position: absolute;
+  top: -2rpx;
+  right: -2rpx;
+  background: #e53935;
+  color: #fff;
+  font-size: 20rpx;
+  font-weight: bold;
+  padding: 2rpx 10rpx;
+  border-radius: 0 14rpx 0 12rpx;
+}
+
+.member-card-avatar-wrap {
   margin-bottom: 12rpx;
 }
 
-.member-avatar {
-  width: 110rpx;
-  height: 110rpx;
+.member-card-avatar {
+  width: 100rpx;
+  height: 100rpx;
   border-radius: 50%;
   border: 4rpx solid #eee;
 }
 
-.member-self .member-avatar {
+.member-card-self .member-card-avatar {
   border-color: #e53935;
 }
 
-.self-tag {
-  position: absolute;
-  top: -8rpx;
-  right: -8rpx;
-  width: 36rpx;
-  height: 36rpx;
-  background: #e53935;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.self-tag text {
-  font-size: 20rpx;
-  color: #fff;
-  font-weight: bold;
-}
-
-.member-info {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4rpx;
-}
-
-.member-name {
+.member-card-name {
   font-size: 24rpx;
   color: #333;
-  max-width: 140rpx;
+  max-width: 90%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   text-align: center;
+  margin-bottom: 6rpx;
 }
 
-.member-score {
-  font-size: 28rpx;
+.member-card-score {
+  font-size: 36rpx;
   font-weight: bold;
   word-break: keep-all;
 }
 
-.member-score.score-pos {
+.member-card-score.score-pos {
   color: #e53935;
 }
 
-.member-score.score-neg {
+.member-card-score.score-neg {
   color: #2e7d32;
 }
 
 .members-tip {
-  padding: 30rpx 0;
+  padding: 40rpx 0;
   text-align: center;
   font-size: 26rpx;
   color: #999;
@@ -505,6 +512,29 @@
   color: #2e7d32;
 }
 
+/* ===== 轮次分隔 ===== */
+.log-round-divider {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 24rpx 0;
+  margin-top: 8rpx;
+}
+
+.round-divider-line {
+  flex: 1;
+  height: 1rpx;
+  background: #eee;
+}
+
+.round-divider-text {
+  font-size: 24rpx;
+  color: #e53935;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 /* ===== 底部安全区 ===== */
 .bottom-space {
   height: 140rpx;
@@ -605,7 +635,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0,0,0,0.5);
+  background: rgba(0,0,0,0.45);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -613,55 +643,116 @@
 }
 
 .nickname-modal {
-  width: 80%;
-  max-width: 600rpx;
+  width: 580rpx;
   background: #fff;
-  border-radius: 20rpx;
-  padding: 40rpx 32rpx;
+  border-radius: 28rpx;
+  padding: 44rpx 40rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 28rpx;
+  box-shadow: 0 12rpx 40rpx rgba(0,0,0,0.12);
+}
+
+/* 标题行 */
+.nickname-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  margin-bottom: 36rpx;
 }
 
 .nickname-modal-title {
-  font-size: 32rpx;
+  font-size: 34rpx;
   font-weight: 600;
-  color: #333;
+  color: #222;
+}
+
+.nickname-close {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 56rpx;
+  height: 56rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nickname-close text {
+  font-size: 44rpx;
+  color: #bbb;
+  line-height: 1;
+  font-weight: 300;
+}
+
+.nickname-close:active text {
+  color: #666;
+}
+
+/* 输入框外壳 —— 所有视觉样式在 view 上，input 本身透明 */
+.nickname-input-shell {
+  width: 100%;
+  background: #f5f5f7;
+  border-radius: 16rpx;
+  padding: 24rpx 28rpx;
+  box-sizing: border-box;
+  margin-bottom: 16rpx;
 }
 
 .nickname-modal-input {
   width: 100%;
   font-size: 30rpx;
-  padding: 16rpx 20rpx;
-  background: #f5f5f5;
-  border-radius: 12rpx;
-  box-sizing: border-box;
+  color: #333;
+  background: transparent;
+  border: none;
+  outline: none;
+  padding: 0;
+  margin: 0;
+  line-height: 1.4;
 }
 
+/* 提示文字 */
+.nickname-hint {
+  font-size: 24rpx;
+  color: #c0c0c0;
+  margin-bottom: 40rpx;
+}
+
+/* 按钮组 */
 .nickname-modal-btns {
   display: flex;
   width: 100%;
-  gap: 20rpx;
-  margin-top: 8rpx;
+  gap: 24rpx;
 }
 
 .nickname-modal-btn {
   flex: 1;
   text-align: center;
-  padding: 18rpx 0;
-  border-radius: 12rpx;
+  padding: 22rpx 0;
+  border-radius: 44rpx;
   font-size: 30rpx;
+  font-weight: 500;
 }
 
 .nickname-modal-btn.cancel {
-  background: #f5f5f5;
+  background: #f2f2f2;
   color: #666;
+}
+
+.nickname-modal-btn.cancel:active {
+  background: #e8e8e8;
 }
 
 .nickname-modal-btn.confirm {
   background: #e53935;
   color: #fff;
+}
+
+.nickname-modal-btn.confirm:active {
+  background: #c62828;
 }
 
 .settings-item.danger {

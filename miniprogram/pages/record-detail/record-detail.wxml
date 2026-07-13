@@ -1,120 +1,130 @@
 <!--pages/record-detail/record-detail.wxml - 记录详情页-->
 <view class="page-record-detail">
+  <scroll-view scroll-y class="detail-scroll" enhanced show-scrollbar="{{false}}">
 
-  <!-- 加载状态 -->
-  <view class="loading-mask" wx:if="{{loading}}">
-    <text>加载中...</text>
-  </view>
-
-  <!-- 加载失败 -->
-  <view class="error-state" wx:if="{{!loading && loadError}}">
-    <text class="error-icon">😵</text>
-    <text class="error-text">加载失败</text>
-    <view class="error-actions">
-      <button class="btn-retry" bindtap="onRetry">重新加载</button>
-      <button class="btn-back" bindtap="onBack">返回</button>
+    <!-- 加载状态 -->
+    <view class="loading-mask" wx:if="{{loading}}">
+      <text>加载中...</text>
     </view>
-  </view>
 
-  <block wx:if="{{!loading && !loadError && room}}">
-
-    <!-- 1. 我的积分变化 -->
-    <view class="card score-card">
-      <view class="card-title">我的积分变化</view>
-      <view class="score-main">
-        <text class="score-big {{scoreBigClass}}">{{myScoreStr}}分</text>
+    <!-- 加载失败 -->
+    <view class="error-state" wx:if="{{!loading && loadError}}">
+      <text class="error-icon">😵</text>
+      <text class="error-text">加载失败</text>
+      <view class="error-actions">
+        <button class="btn-retry" bindtap="onRetry">重新加载</button>
+        <button class="btn-back" bindtap="onBack">返回</button>
       </view>
-      <view class="score-meta">
-        <text class="score-desc">{{myScoreDesc}}</text>
-        <view class="score-tag {{scoreTagClass}}">
-          <text>{{myScoreTag}}</text>
+    </view>
+
+    <block wx:if="{{!loading && !loadError && room}}">
+
+      <!-- 1. 我的积分变化 -->
+      <view class="card score-card">
+        <view class="card-title">我的积分变化</view>
+        <view class="score-main">
+          <text class="score-big {{scoreBigClass}}">{{myScoreStr}}分</text>
         </view>
-      </view>
-    </view>
-
-    <!-- 2. 记录信息 -->
-    <view class="card info-card">
-      <view class="card-title">记录信息</view>
-      <view class="info-row">
-        <text class="info-label">房间号</text>
-        <text class="info-value">{{roomCode}}</text>
-      </view>
-      <view class="info-row">
-        <text class="info-label">开始时间</text>
-        <text class="info-value">{{startTimeStr}}</text>
-      </view>
-      <view class="info-row">
-        <text class="info-label">结束时间</text>
-        <text class="info-value">{{endTimeStr}}</text>
-      </view>
-      <view class="info-row" wx:if="{{durationStr}}">
-        <text class="info-label">活动时长</text>
-        <text class="info-value info-highlight">{{durationStr}}</text>
-      </view>
-      <view class="info-row">
-        <text class="info-label">参与人数</text>
-        <text class="info-value">{{memberCount}}人</text>
-      </view>
-    </view>
-
-    <!-- 3. 分享本次活动记录 -->
-    <view class="card share-card">
-      <view class="share-desc">
-        <text>分享给好友，一起回顾本场战绩</text>
-      </view>
-      <button class="btn-share" open-type="share">
-        <text>分享记录</text>
-      </button>
-    </view>
-
-    <!-- 4. 成员积分变化 -->
-    <view class="card members-card">
-      <view class="card-title-row">
-        <text class="card-title">成员积分变化</text>
-        <text class="card-subtitle">{{memberCountText}}</text>
-      </view>
-      <view class="member-row" wx:for="{{sortedMembers}}" wx:key="userId">
-        <view class="member-rank">
-          <text wx:if="{{item.rank === 1}}" class="rank-icon">🏆</text>
-          <text wx:else class="rank-num">#{{item.rank}}</text>
-        </view>
-        <image class="member-avatar" src="{{item.avatarUrl}}" mode="aspectFill" />
-        <view class="member-info">
-          <text class="member-name">{{item.nickname || '微信用户'}}</text>
-          <view wx:if="{{item.isMe}}" class="member-me-tag">
-            <text>我</text>
-          </view>
-        </view>
-        <view class="member-score-wrap">
-          <text class="member-score {{item.scoreClass}}">{{item.scoreStr}}</text>
-        </view>
-      </view>
-    </view>
-
-    <!-- 5. 流水记录 -->
-    <view class="card logs-card">
-      <view class="card-title-row">
-        <text class="card-title">流水记录</text>
-        <text class="card-subtitle">{{logCountText}}</text>
-      </view>
-      <view wx:if="{{scoreLogs.length > 0}}">
-        <view class="log-row" wx:for="{{scoreLogs}}" wx:key="_id">
-          <view class="log-info">
-            <text class="log-from">{{item.fromName}}</text>
-            <text class="log-arrow">→</text>
-            <text class="log-to">{{item.toName}}</text>
-          </view>
-          <view class="log-right">
-            <text class="log-score {{item.scoreClass}}">{{item.scoreStr}}</text>
-            <text class="log-time">{{item.timeDisplay}}</text>
+        <view class="score-meta">
+          <text class="score-desc">{{myScoreDesc}}</text>
+          <view class="score-tag {{scoreTagClass}}">
+            <text>{{myScoreTag}}</text>
           </view>
         </view>
       </view>
-      <view wx:else class="log-empty">
-        <text class="log-empty-icon">📝</text>
-        <text class="log-empty-text">暂无流水记录</text>
-      </view>
-    </view>
 
-  </block>
+      <!-- 2. 记录信息 -->
+      <view class="card info-card">
+        <view class="card-title">记录信息</view>
+        <view class="info-row">
+          <text class="info-label">房间号</text>
+          <text class="info-value">{{roomCode}}</text>
+        </view>
+        <view class="info-row">
+          <text class="info-label">开始时间</text>
+          <text class="info-value">{{startTimeStr}}</text>
+        </view>
+        <view class="info-row">
+          <text class="info-label">结束时间</text>
+          <text class="info-value">{{endTimeStr}}</text>
+        </view>
+        <view class="info-row" wx:if="{{durationStr}}">
+          <text class="info-label">活动时长</text>
+          <text class="info-value info-highlight">{{durationStr}}</text>
+        </view>
+        <view class="info-row">
+          <text class="info-label">参与人数</text>
+          <text class="info-value">{{memberCount}}人</text>
+        </view>
+      </view>
+
+      <!-- 3. 分享本次活动记录 -->
+      <view class="card share-card">
+        <view class="share-desc">
+          <text>分享给好友，一起回顾本场战绩</text>
+        </view>
+        <button class="btn-share" open-type="share">
+          <text>分享记录</text>
+        </button>
+      </view>
+
+      <!-- 4. 成员积分变化 -->
+      <view class="card members-card">
+        <view class="card-title-row">
+          <text class="card-title">成员积分变化</text>
+          <text class="card-subtitle">{{memberCountText}}</text>
+        </view>
+        <view class="member-row" wx:for="{{sortedMembers}}" wx:key="userId">
+          <view class="member-rank">
+            <text wx:if="{{item.rank === 1}}" class="rank-icon">🏆</text>
+            <text wx:else class="rank-num">#{{item.rank}}</text>
+          </view>
+          <image class="member-avatar" src="{{item.avatarUrl}}" mode="aspectFill" />
+          <view class="member-info">
+            <text class="member-name">{{item.nickname || '微信用户'}}</text>
+            <view wx:if="{{item.isMe}}" class="member-me-tag">
+              <text>我</text>
+            </view>
+          </view>
+          <view class="member-score-wrap">
+            <text class="member-score {{item.scoreClass}}">{{item.scoreStr}}</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 5. 流水记录 -->
+      <view class="card logs-card">
+        <view class="card-title-row">
+          <text class="card-title">流水记录</text>
+          <text class="card-subtitle">{{logCountText}}</text>
+        </view>
+        <view wx:if="{{scoreLogs.length > 0}}">
+          <view class="log-row" wx:for="{{scoreLogs}}" wx:key="_id">
+            <view class="log-info">
+              <text class="log-from">{{item.fromName}}</text>
+              <text class="log-arrow">→</text>
+              <text class="log-to">{{item.toName}}</text>
+            </view>
+            <view class="log-right">
+              <text class="log-score {{item.scoreClass}}">{{item.scoreStr}}</text>
+              <text class="log-time">{{item.timeDisplay}}</text>
+            </view>
+          </view>
+        </view>
+        <view wx:else class="log-empty">
+          <text class="log-empty-icon">📝</text>
+          <text class="log-empty-text">暂无流水记录</text>
+        </view>
+      </view>
+
+      <!-- 返回按钮 -->
+      <view class="back-btn-wrap">
+        <view class="btn-go-back" bindtap="onBack">
+          <text>返回列表</text>
+        </view>
+      </view>
+
+    </block>
+
+  </scroll-view>
 </view>
