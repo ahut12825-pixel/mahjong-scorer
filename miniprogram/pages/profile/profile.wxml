@@ -18,8 +18,8 @@
             src="{{tempAvatarPath || userInfo.avatarUrl || '/images/default-avatar.jpg'}}"
             mode="aspectFill"
           />
+          <text class="avatar-change">更换</text>
         </button>
-        <text class="avatar-change">更换</text>
       </view>
 
       <!-- 昵称+排名 -->
@@ -224,7 +224,7 @@
 
   <!-- 底部 -->
   <view class="footer">
-    <text class="footer-text">V1.0.0</text>
+    <text class="footer-text">V{{version}}</text>
   </view>
 
   </scroll-view>

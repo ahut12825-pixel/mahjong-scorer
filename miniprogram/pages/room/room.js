@@ -13,7 +13,6 @@ Page({
     scoreLogs: [],
     myOpenId: '',
     myInfo: null,
-    showBanner: true,
     showScoreModal: false,
     showQrModal: false,
     showSettings: false,
@@ -22,12 +21,15 @@ Page({
     editingNickname: false,
     newNickname: '',
     nicknameFocus: false,
-    soundEnabled: true,
-    statusBarHeight: 20
+    soundEnabled: wx.getStorageSync('soundEnabled') !== false,
+    statusBarHeight: 20,
+    isOwner: false,
+    showInviteCard: true
   },
 
   _roomWatcher: null,
   _logWatcher: null,
+  _navTimers: [],
 
   onLoad(options) {
     let { roomId, roomCode } = options
@@ -51,55 +53,75 @@ Page({
       this.joinByCode(roomCode)
     } else {
       wx.showToast({ title: '参数错误', icon: 'none' })
-      setTimeout(() => wx.navigateBack(), 1500)
+      const t = setTimeout(() => wx.navigateBack(), 1500)
+      this._navTimers.push(t)
     }
   },
 
   onUnload() {
+    if (this._navTimers) this._navTimers.forEach(t => clearTimeout(t))
+    this._navTimers = []
     this.closeWatchers()
     adUtil.destroyBannerAd()
   },
 
+  // 返回首页（清除导航栈，确保回到主页面后刷新状态）
+  onGoHome() {
+    this.closeWatchers()
+    adUtil.destroyBannerAd()
+    try { wx.removeStorageSync('indexStatsCache') } catch (e) {}
+    wx.reLaunch({ url: '/pages/index/index' })
+  },
+
   // 初始化房间（房主创建后进入）
   initRoom(roomId) {
-    this.setData({ loading: true })
+    wx.showLoading({ title: '加载中...', mask: true })
     // 先拉一次房间数据
     db.collection('rooms').doc(roomId).get().then(res => {
+      wx.hideLoading()
       const room = res.data
       this.setData({
         roomData: room,
         roomCode: room.roomCode,
         members: room.members || [],
-        loading: false
+        loading: false,
+        isOwner: room.ownerId === this.data.myOpenId
       })
       this.setMyInfo(room.members)
       this.startRoomWatch(roomId)
       this.startLogWatch(roomId)
+      this.refreshAvatars()
       // 初始化底部 Banner 广告
       adUtil.initBannerAd(this, { bottom: 20 })
     }).catch(err => {
+      wx.hideLoading()
       console.error('获取房间失败', err)
       wx.showToast({ title: '房间不存在', icon: 'none' })
-      setTimeout(() => wx.navigateBack(), 1500)
+      const t = setTimeout(() => wx.navigateBack(), 1500)
+      this._navTimers.push(t)
     })
   },
 
   // 通过 roomCode 加入房间
   joinByCode(roomCode) {
-    this.setData({ loading: true })
+    wx.showLoading({ title: '加入中...', mask: true })
     cloud.joinRoom(roomCode).then(res => {
       if (res.code === 0) {
         const roomId = res.data.roomId
         this.setData({ roomId })
-        this.initRoom(roomId)
+        this.initRoom(roomId) // initRoom will show its own loading
       } else {
+        wx.hideLoading()
         wx.showToast({ title: res.message || '加入失败', icon: 'none' })
-        setTimeout(() => wx.navigateBack(), 1500)
+        const t = setTimeout(() => wx.navigateBack(), 1500)
+        this._navTimers.push(t)
       }
     }).catch(err => {
+      wx.hideLoading()
       console.error('加入房间失败', err)
       wx.showToast({ title: err.message || '加入失败', icon: 'none' })
-      setTimeout(() => wx.navigateBack(), 1500)
+      const t = setTimeout(() => wx.navigateBack(), 1500)
+      this._navTimers.push(t)
     })
   },
 
@@ -170,6 +192,44 @@ Page({
     }
   },
 
+  // 从 users 集合同步成员最新头像和昵称（修复通过分享卡片进入时头像未刷新）
+  async refreshAvatars() {
+    const members = this.data.members
+    if (!members || members.length === 0) return
+
+    const userIds = members.map(m => m.userId)
+    try {
+      const res = await db.collection('users')
+        .where({ _id: db.command.in(userIds) })
+        .field({ _id: true, avatarUrl: true, nickname: true })
+        .get()
+
+      const userMap = {}
+      res.data.forEach(u => { userMap[u._id] = u })
+
+      let changed = false
+      const updatedMembers = members.map(m => {
+        const latest = userMap[m.userId]
+        if (!latest) return m
+        const newAvatar = latest.avatarUrl || ''
+        const newNickname = latest.nickname || m.nickname
+        if (newAvatar !== m.avatarUrl || newNickname !== m.nickname) {
+          changed = true
+          return { ...m, avatarUrl: newAvatar, nickname: newNickname }
+        }
+        return m
+      })
+
+      if (changed) {
+        this.setData({ members: updatedMembers })
+        this.setMyInfo(updatedMembers)
+        this._refreshLogNicknames()
+      }
+    } catch (err) {
+      console.error('刷新头像失败:', err)
+    }
+  },
+
   // 点击其他成员头像 → 计分
   onMemberTap(e) {
     const member = e.currentTarget.dataset.member
@@ -206,11 +266,6 @@ Page({
     this.setData({ showQrModal: false })
   },
 
-  // 关闭合规横幅
-  onCloseBanner() {
-    this.setData({ showBanner: false })
-  },
-
   // 设置菜单操作
   onCloseSettings() {
     this.setData({ showSettings: false })
@@ -219,6 +274,7 @@ Page({
   onToggleSound() {
     const enabled = !this.data.soundEnabled
     this.setData({ soundEnabled: enabled })
+    wx.setStorageSync('soundEnabled', enabled)
     wx.showToast({
       title: enabled ? '音效已开启' : '音效已关闭',
       icon: 'none'
@@ -240,18 +296,66 @@ Page({
     })
   },
 
+  onCloseInviteCard() {
+    this.setData({ showInviteCard: false })
+  },
+
+  async onChooseAvatar(e) {
+    if (this._avatarUploading) return
+    this._avatarUploading = true
+    const tempPath = e.detail.avatarUrl
+    if (!tempPath) {
+      this._avatarUploading = false
+      return
+    }
+    try {
+      wx.showLoading({ title: '上传头像...', mask: true })
+      const app = getApp()
+      const openid = app.globalData.openid || 'user'
+      const ext = tempPath.split('.').pop() || 'png'
+      const cloudPath = `avatars/${openid}_${Date.now()}.${ext}`
+      const uploadRes = await wx.cloud.uploadFile({ cloudPath, filePath: tempPath })
+      const fileID = uploadRes.fileID
+      const res = await cloud.updateProfile({ avatarUrl: fileID })
+      wx.hideLoading()
+      if (res.code === 0) {
+        const newAvatar = (res.data && res.data.avatarUrl) || fileID
+        // 更新本地成员列表中的头像
+        const members = this.data.members.map(m => {
+          if (m.userId === this.data.myOpenId) return { ...m, avatarUrl: newAvatar }
+          return m
+        })
+        const myInfo = { ...this.data.myInfo, avatarUrl: newAvatar }
+        this.setData({ members, myInfo })
+        app.globalData.userInfo.avatarUrl = newAvatar
+        wx.showToast({ title: '头像已更新', icon: 'success' })
+      } else {
+        wx.showToast({ title: '保存失败', icon: 'none' })
+      }
+    } catch (err) {
+      wx.hideLoading()
+      console.error('保存头像失败:', err)
+      wx.showToast({ title: '上传失败，请重试', icon: 'none' })
+    } finally {
+      this._avatarUploading = false
+    }
+  },
+
   onEditNickname() {
     const myInfo = this.data.myInfo
-    // 先确保 focus 为 false，渲染 input 元素后，延迟再触发 focus
     this.setData({
       editingNickname: true,
+      showSettings: false,
       newNickname: myInfo ? myInfo.nickname : '',
       nicknameFocus: false
     })
-    // 等 DOM 渲染完成后再聚焦，300ms 确保各机型都能弹出键盘
     setTimeout(() => {
       this.setData({ nicknameFocus: true })
     }, 300)
+  },
+
+  onCancelNickname() {
+    this.setData({ editingNickname: false, nicknameFocus: false, showSettings: true })
   },
 
   onNicknameInput(e) {
@@ -265,6 +369,9 @@ Page({
       return
     }
 
+    // Save old nickname for rollback on failure
+    const oldNickname = this.data.myInfo.nickname
+
     // 先更新本地数据，页面立即响应
     const members = this.data.members.map(m => {
       if (m.userId === this.data.myOpenId) {
@@ -274,7 +381,7 @@ Page({
     })
     const myInfo = { ...this.data.myInfo, nickname }
 
-    this.setData({ members, myInfo, editingNickname: false, showSettings: false, nicknameFocus: false })
+    this.setData({ members, myInfo, editingNickname: false, showSettings: true, nicknameFocus: false })
     wx.showToast({ title: '昵称已修改', icon: 'success' })
 
     // 立即刷新流水记录中的昵称（本地先更新，不等云函数返回）
@@ -291,6 +398,13 @@ Page({
     } catch (err) {
       console.error('昵称更新失败:', err)
       wx.showToast({ title: '保存失败，请重试', icon: 'none' })
+      // Rollback on failure
+      const members = this.data.members.map(m => {
+        if (m.userId === this.data.myOpenId) return { ...m, nickname: oldNickname }
+        return m
+      })
+      const myInfo = { ...this.data.myInfo, nickname: oldNickname }
+      this.setData({ members, myInfo })
     }
   },
 
@@ -327,7 +441,7 @@ Page({
 
   onExitRoom() {
     const myInfo = this.data.myInfo
-    if (myInfo && myInfo.score !== 0) {
+    if (myInfo && (myInfo.score || 0) !== 0) {
       wx.showModal({
         title: '无法退出',
         content: '请先结算归零后再退出房间',
@@ -356,11 +470,15 @@ Page({
       confirmColor: '#e65100',
       success: (res) => {
         if (res.confirm) {
+          wx.showLoading({ title: '处理中...', mask: true })
           cloud.closeRoom(this.data.roomId).then(() => {
+            wx.hideLoading()
             wx.showToast({ title: '房间已结束', icon: 'success' })
             this.closeWatchers()
-            setTimeout(() => wx.navigateBack(), 1500)
+            const t = setTimeout(() => wx.navigateBack(), 1500)
+            this._navTimers.push(t)
           }).catch(err => {
+            wx.hideLoading()
             wx.showToast({ title: err.message || '操作失败', icon: 'none' })
           })
         }
@@ -375,10 +493,13 @@ Page({
       content: '确定要将所有人分数归零吗？',
       success: (res) => {
         if (res.confirm) {
+          wx.showLoading({ title: '结算中...', mask: true })
           cloud.settleRoom(this.data.roomId).then(() => {
+            wx.hideLoading()
             wx.showToast({ title: '已结算', icon: 'success' })
             adUtil.resetScoreCount()
           }).catch(err => {
+            wx.hideLoading()
             wx.showToast({ title: err.message || '结算失败', icon: 'none' })
           })
         }
@@ -392,9 +513,5 @@ Page({
       title: `来打牌！房间号 ${this.data.roomCode}`,
       path: `/pages/room/room?roomCode=${this.data.roomCode}`
     }
-  },
-
-  onMyProfile() {
-    wx.navigateTo({ url: '/pages/profile/profile' })
   }
 })

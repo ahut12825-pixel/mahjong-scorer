@@ -26,6 +26,13 @@ Page({
     showSettlement: false,
     settlementRoom: null,
     showSettlementList: false,
+    // 新用户设置弹窗
+    showSetupModal: false,
+    _pendingAction: '',
+    setupNickname: '',
+    setupAvatarTemp: '',
+    setupAvatarPreview: '/images/default-avatar.jpg',
+    setupSaving: false,
     // 时间和问候
     currentTime: '--:--',
     currentDate: '',
@@ -34,6 +41,7 @@ Page({
   },
 
   _timer: null,
+  _initPromise: null,
 
   onLoad() {
     // 获取状态栏高度（自定义导航栏需要）
@@ -109,58 +117,37 @@ Page({
     })
   },
 
-  // 初始化用户
+  // 初始化用户（合并登录+统计，一次调用完成）
   async initUser() {
-    this.setData({ loading: true })
+    wx.showLoading({ title: '加载中...', mask: true })
     try {
-      const res = await cloud.login()
-      if (res.code === 0) {
-        const user = res.data
-        const app = getApp()
-        // 将 openid 和 userInfo 写入 globalData
-        app.globalData.openid = user._id
-        app.globalData.userInfo = {
-          nickname: user.nickname || '微信用户',
-          avatarUrl: user.avatarUrl || '',
-          openid: user._id
-        }
-
-        this.setData({
-          nickname: user.nickname || '微信用户',
-          avatarUrl: user.avatarUrl || '',
-          totalScore: user.totalScore || 0,
-          wins: user.wins || 0,
-          losses: user.losses || 0
-        })
-      }
-    } catch (err) {
-      console.error('登录失败:', err)
-    }
-    this.setData({ loading: false })
-  },
-
-  // 加载统计数据（带 30 秒缓存防抖）
-  async loadStats() {
-    const cached = wx.getStorageSync('indexStatsCache')
-    if (cached && cached.ts && Date.now() - cached.ts < 30000) {
-      return // 30 秒内不重复请求
-    }
-
-    try {
-      const res = await cloud.getUserStats()
+      this._initPromise = cloud.appInit()
+      const res = await this._initPromise
+      this._initPromise = null
+      wx.hideLoading()
       if (res.code === 0) {
         const data = res.data
+        const app = getApp()
+        app.globalData.openid = data._id
+        app.globalData.userInfo = {
+          nickname: data.nickname || '微信用户',
+          avatarUrl: data.avatarUrl || '',
+          openid: data._id
+        }
+
+        // 写入缓存，loadStats 30 秒内不再重复请求
         wx.setStorageSync('indexStatsCache', { ts: Date.now() })
 
+        // 一次性更新所有页面数据
         this.setData({
-          nickname: data.nickname,
-          avatarUrl: data.avatarUrl,
-          totalScore: data.totalScore,
-          wins: data.wins,
-          losses: data.losses,
-          winRate: data.winRate,
-          friendRank: data.friendRank,
-          globalRank: data.globalRank
+          nickname: data.nickname || '微信用户',
+          avatarUrl: data.avatarUrl || '',
+          totalScore: data.totalScore || 0,
+          wins: data.wins || 0,
+          losses: data.losses || 0,
+          winRate: data.winRate || '0.00',
+          friendRank: data.friendRank || '-',
+          globalRank: data.globalRank || '-'
         })
 
         // 处理活跃房间
@@ -182,6 +169,78 @@ Page({
         this.checkArchiveNotifications(data.recentlyArchived || [])
       }
     } catch (err) {
+      this._initPromise = null
+      wx.hideLoading()
+      console.error('初始化失败:', err)
+    }
+    this.setData({ loading: false })
+  },
+
+  // 加载统计数据（带 30 秒缓存防抖，复用 appInit）
+  async loadStats() {
+    const cached = wx.getStorageSync('indexStatsCache')
+    if (cached && cached.ts && Date.now() - cached.ts < 30000) {
+      return // 30 秒内不重复请求
+    }
+
+    // 如果 initUser 正在进行中，等待它完成即可，不重复请求
+    if (this._initPromise) {
+      try { await this._initPromise } catch (e) {}
+      return
+    }
+
+    // 无缓存时显示加载提示（从房间返回首页等场景）
+    const needLoading = !cached || !cached.ts
+    if (needLoading) wx.showLoading({ title: '加载中...', mask: true })
+
+    try {
+      this._initPromise = cloud.appInit()
+      const res = await this._initPromise
+      this._initPromise = null
+      if (needLoading) wx.hideLoading()
+      if (res.code === 0) {
+        const data = res.data
+        wx.setStorageSync('indexStatsCache', { ts: Date.now() })
+
+        // 同步 globalData
+        const app = getApp()
+        if (app.globalData.userInfo) {
+          app.globalData.userInfo.nickname = data.nickname || '微信用户'
+          app.globalData.userInfo.avatarUrl = data.avatarUrl || ''
+        }
+
+        this.setData({
+          nickname: data.nickname || '微信用户',
+          avatarUrl: data.avatarUrl || '',
+          totalScore: data.totalScore || 0,
+          wins: data.wins || 0,
+          losses: data.losses || 0,
+          winRate: data.winRate || '0.00',
+          friendRank: data.friendRank || '-',
+          globalRank: data.globalRank || '-'
+        })
+
+        // 处理活跃房间
+        if (data.activeRooms && data.activeRooms.length > 0) {
+          const activeRooms = data.activeRooms.map(room => ({
+            ...room,
+            relativeTime: this.formatRelativeTime(room.updatedAt),
+            extraCount: Math.max(0, room.memberCount - 5)
+          }))
+          this.setData({ activeRooms })
+        } else {
+          this.setData({ activeRooms: [] })
+        }
+
+        // 处理战绩历史
+        this.processHistory(data.rooms)
+
+        // 检查归档通知
+        this.checkArchiveNotifications(data.recentlyArchived || [])
+      }
+    } catch (err) {
+      this._initPromise = null
+      if (needLoading) wx.hideLoading()
       console.error('获取统计失败:', err)
     }
   },
@@ -191,7 +250,7 @@ Page({
     if (!dateVal) return ''
     const now = new Date()
     const date = new Date(dateVal)
-    const diffMs = now - date
+    const diffMs = Math.max(0, now - date)
     const diffMin = Math.floor(diffMs / 60000)
     const diffHour = Math.floor(diffMs / 3600000)
     const diffDay = Math.floor(diffMs / 86400000)
@@ -205,7 +264,10 @@ Page({
 
   // 处理战绩历史（扁平列表，按时间倒序）
   processHistory(rooms) {
-    if (!rooms || rooms.length === 0) return
+    if (!rooms || rooms.length === 0) {
+      this.setData({ historyList: [], historyTotalCount: 0, historyLoaded: true })
+      return
+    }
 
     const list = []
     rooms.forEach(room => {
@@ -295,7 +357,12 @@ Page({
 
   // 新开一局：归档所有活跃房间，再创建新房
   async onNewSession() {
-    this.setData({ loading: true })
+    // 未设置昵称时先引导设置
+    if (this._needSetupNickname()) {
+      this.setData({ showSetupModal: true, _pendingAction: 'create' })
+      return
+    }
+    wx.showLoading({ title: '创建中...', mask: true })
     try {
       const rooms = this.data.activeRooms
       const closePromises = rooms.map(r => cloud.closeRoom(r.roomId).catch(() => {}))
@@ -303,6 +370,7 @@ Page({
 
       const ruleTemplateId = wx.getStorageSync('selectedRuleId') || ''
       const res = await cloud.createRoom(ruleTemplateId)
+      wx.hideLoading()
       if (res.code === 0) {
         const { roomId, roomCode } = res.data
         this.setData({ activeRooms: [] })
@@ -313,9 +381,10 @@ Page({
         wx.showToast({ title: res.message || '创建失败', icon: 'none' })
       }
     } catch (err) {
+      wx.hideLoading()
       wx.showToast({ title: '创建房间失败', icon: 'none' })
     }
-    this.setData({ loading: false, showRoomPicker: false })
+    this.setData({ showRoomPicker: false })
   },
 
   // 房间选择器：选择某个房间进入
@@ -338,22 +407,28 @@ Page({
 
   // 执行创建房间
   async doCreateRoom() {
-    this.setData({ loading: true })
+    // 未设置昵称时先引导设置
+    if (this._needSetupNickname()) {
+      this.setData({ showSetupModal: true, _pendingAction: 'create' })
+      return
+    }
+    wx.showLoading({ title: '创建中...', mask: true })
     try {
       const ruleTemplateId = wx.getStorageSync('selectedRuleId') || ''
       const res = await cloud.createRoom(ruleTemplateId)
+      wx.hideLoading()
       if (res.code === 0) {
         const { roomId, roomCode } = res.data
         wx.navigateTo({
           url: `/pages/invite/invite?roomId=${roomId}&roomCode=${roomCode}`
         })
       } else {
-        wx.showToast({ title: res.message, icon: 'none' })
+        wx.showToast({ title: res.message || '创建失败', icon: 'none' })
       }
     } catch (err) {
+      wx.hideLoading()
       wx.showToast({ title: '创建房间失败', icon: 'none' })
     }
-    this.setData({ loading: false })
   },
 
   // 点击活跃房间卡片
@@ -422,21 +497,29 @@ Page({
       return
     }
 
-    this.setData({ loading: true })
+    // 未设置昵称时先引导设置
+    if (this._needSetupNickname()) {
+      this._pendingRoomCode = roomCode
+      this.setData({ showSetupModal: true, _pendingAction: 'join' })
+      return
+    }
+
+    wx.showLoading({ title: '加入中...', mask: true })
     try {
       const res = await cloud.joinRoom(roomCode)
+      wx.hideLoading()
       if (res.code === 0) {
         const { roomId } = res.data
         wx.navigateTo({
           url: `/pages/room/room?roomId=${roomId}&roomCode=${roomCode}`
         })
       } else {
-        wx.showToast({ title: res.message, icon: 'none' })
+        wx.showToast({ title: res.message || '加入失败', icon: 'none' })
       }
     } catch (err) {
+      wx.hideLoading()
       wx.showToast({ title: '加入房间失败', icon: 'none' })
     }
-    this.setData({ loading: false })
   },
 
   goHistory() {
@@ -445,6 +528,10 @@ Page({
         wx.pageScrollTo({ scrollTop: Math.max(0, rect.top - 10), duration: 300 })
       }
     }).exec()
+  },
+
+  goProfile() {
+    wx.switchTab({ url: '/pages/profile/profile' })
   },
 
   // ===== 归档通知 & 结算报告 =====
@@ -554,6 +641,103 @@ Page({
     const hours = String(date.getHours()).padStart(2, '0')
     const minutes = String(date.getMinutes()).padStart(2, '0')
     return `${year}年${month}月${day}日 ${hours}:${minutes}`
+  },
+
+  // ===== 新用户设置弹窗 =====
+
+  // 检查是否需要先设置昵称（创建/加入房间前调用）
+  _needSetupNickname() {
+    const nickname = (this.data.nickname || '').trim()
+    return !nickname || nickname === '微信用户'
+  },
+
+  // 选择头像
+  onSetupChooseAvatar(e) {
+    const tempUrl = e.detail.avatarUrl
+    if (tempUrl) {
+      this.setData({
+        setupAvatarTemp: tempUrl,
+        setupAvatarPreview: tempUrl
+      })
+    }
+  },
+
+  // 输入昵称
+  onSetupNicknameInput(e) {
+    this.setData({ setupNickname: e.detail.value })
+  },
+
+  // 完成设置
+  async onCompleteSetup() {
+    const nickname = (this.data.setupNickname || '').trim()
+    if (!nickname) {
+      wx.showToast({ title: '请输入昵称', icon: 'none' })
+      return
+    }
+    if (nickname === '微信用户') {
+      wx.showToast({ title: '请修改一个不同的昵称', icon: 'none' })
+      return
+    }
+
+    this.setData({ setupSaving: true })
+    try {
+      const profileData = { nickname }
+
+      // 上传头像（如果有选择）
+      if (this.data.setupAvatarTemp) {
+        const ext = this.data.setupAvatarTemp.split('.').pop() || 'png'
+        const openid = getApp().globalData.openid
+        const cloudPath = `avatars/${openid}_${Date.now()}.${ext}`
+        const uploadRes = await wx.cloud.uploadFile({
+          cloudPath,
+          filePath: this.data.setupAvatarTemp
+        })
+        profileData.avatarUrl = uploadRes.fileID
+      }
+
+      await cloud.updateProfile(profileData)
+
+      // 更新本地状态
+      const app = getApp()
+      app.globalData.userInfo.nickname = nickname
+      if (profileData.avatarUrl) {
+        app.globalData.userInfo.avatarUrl = profileData.avatarUrl
+      }
+
+      const pendingAction = this.data._pendingAction
+      const pendingRoomCode = this._pendingRoomCode
+
+      this.setData({
+        showSetupModal: false,
+        setupSaving: false,
+        _pendingAction: '',
+        nickname,
+        avatarUrl: profileData.avatarUrl || this.data.avatarUrl
+      })
+
+      wx.showToast({ title: '设置完成', icon: 'success' })
+
+      // 设置完成后执行之前挂起的操作
+      if (pendingAction === 'create') {
+        setTimeout(() => this.doCreateRoom(), 500)
+      } else if (pendingAction === 'join' && pendingRoomCode) {
+        setTimeout(() => this.joinRoomByCode(pendingRoomCode), 500)
+      }
+    } catch (err) {
+      console.error('保存设置失败:', err)
+      this.setData({ setupSaving: false })
+      wx.showToast({ title: '保存失败，请稍后重试', icon: 'none' })
+    }
+  },
+
+  // 跳过设置
+  onSkipSetup() {
+    const hadPending = this.data._pendingAction
+    this.setData({ showSetupModal: false, _pendingAction: '' })
+    this._pendingRoomCode = ''
+    if (hadPending) {
+      wx.showToast({ title: '需要先设置昵称才能开始游戏', icon: 'none', duration: 2500 })
+    }
   },
 
   // 微信原生分享

@@ -1,9 +1,0 @@
-{
-  "name": "getRuleTemplates",
-  "version": "1.0.0",
-  "description": "获取地方玩法模板列表",
-  "main": "index.js",
-  "dependencies": {
-    "wx-server-sdk": "~2.6.3"
-  }
-}

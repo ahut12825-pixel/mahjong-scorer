@@ -26,7 +26,32 @@
 /* ===== 红色头部 ===== */
 .room-header {
   background: linear-gradient(135deg, #e53935 0%, #c62828 100%);
-  padding: 20rpx 30rpx 40rpx;
+  padding: 10rpx 30rpx 40rpx;
+}
+
+.header-nav {
+  display: flex;
+  align-items: center;
+  padding-bottom: 10rpx;
+}
+
+.nav-home-btn {
+  display: flex;
+  align-items: center;
+  gap: 4rpx;
+  padding: 10rpx 0;
+  font-size: 26rpx;
+  color: rgba(255,255,255,0.85);
+}
+
+.nav-home-btn:active {
+  opacity: 0.6;
+}
+
+.nav-home-arrow {
+  font-size: 36rpx;
+  font-weight: 300;
+  line-height: 1;
 }
 
 .header-content {
@@ -162,6 +187,34 @@
   color: #666;
   line-height: 1.6;
   margin-bottom: 20rpx;
+}
+
+.invite-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12rpx;
+}
+
+.invite-card-header .card-title {
+  margin-bottom: 0;
+}
+
+.invite-close-btn {
+  width: 44rpx;
+  height: 44rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 36rpx;
+  color: #999;
+  border-radius: 50%;
+  background: #f5f5f5;
+}
+
+.invite-close-btn:active {
+  background: #eee;
+  color: #666;
 }
 
 .card-hint {
@@ -498,6 +551,43 @@
   background: #f5f5f5;
 }
 
+.settings-avatar-btn {
+  display: flex;
+  align-items: center;
+  padding: 20rpx 40rpx;
+  border-bottom: 1rpx solid #f5f5f5;
+  background: none;
+  border-left: none;
+  border-right: none;
+  border-top: none;
+  border-radius: 0;
+  line-height: normal;
+  font-size: inherit;
+  text-align: left;
+}
+
+.settings-avatar-btn::after {
+  display: none;
+}
+
+.settings-avatar-btn:active {
+  background: #f5f5f5;
+}
+
+.settings-avatar {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 50%;
+  margin-right: 20rpx;
+  flex-shrink: 0;
+  background: #e0e0e0;
+}
+
+.settings-avatar-btn .settings-value {
+  flex: 1;
+  text-align: right;
+}
+
 .settings-label {
   font-size: 30rpx;
   color: #333;
@@ -508,22 +598,70 @@
   color: #999;
 }
 
-.nickname-edit {
-  gap: 16rpx;
+/* ===== 昵称编辑浮层 ===== */
+.nickname-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0,0,0,0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1001;
 }
 
-.nickname-input {
-  flex: 1;
-  font-size: 28rpx;
-  padding: 8rpx 16rpx;
+.nickname-modal {
+  width: 80%;
+  max-width: 600rpx;
+  background: #fff;
+  border-radius: 20rpx;
+  padding: 40rpx 32rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28rpx;
+}
+
+.nickname-modal-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #333;
+}
+
+.nickname-modal-input {
+  width: 100%;
+  font-size: 30rpx;
+  padding: 16rpx 20rpx;
   background: #f5f5f5;
-  border-radius: 8rpx;
+  border-radius: 12rpx;
+  box-sizing: border-box;
 }
 
-.nickname-confirm {
-  font-size: 28rpx;
-  color: #e53935;
-  padding: 8rpx 16rpx;
+.nickname-modal-btns {
+  display: flex;
+  width: 100%;
+  gap: 20rpx;
+  margin-top: 8rpx;
+}
+
+.nickname-modal-btn {
+  flex: 1;
+  text-align: center;
+  padding: 18rpx 0;
+  border-radius: 12rpx;
+  font-size: 30rpx;
+}
+
+.nickname-modal-btn.cancel {
+  background: #f5f5f5;
+  color: #666;
+}
+
+.nickname-modal-btn.confirm {
+  background: #e53935;
+  color: #fff;
 }
 
 .settings-item.danger {

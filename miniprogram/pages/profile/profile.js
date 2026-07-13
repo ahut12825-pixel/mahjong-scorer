@@ -85,7 +85,9 @@ Page({
     fanResult: { totalFan: 0, multiplier: 1, formula: '请选择底番' },
     // 战绩海报
     showPosterPreview: false,
-    posterTempPath: ''
+    posterTempPath: '',
+    // 版本号
+    version: '1.2.0'
   },
 
   _originalNickname: '',
@@ -93,6 +95,28 @@ Page({
   onShow() {
     this.loadProfile()
     this.loadRuleTemplates()
+    // 读取小程序真实版本号
+    try {
+      const accountInfo = wx.getAccountInfoSync()
+      const version = accountInfo.miniProgram.version
+      if (version) this.setData({ version })
+    } catch (e) {
+      // 静默失败，使用默认版本号
+    }
+  },
+
+  onHide() {
+    if (this._diceTimer) {
+      clearInterval(this._diceTimer)
+      this._diceTimer = null
+    }
+  },
+
+  onUnload() {
+    if (this._diceTimer) {
+      clearInterval(this._diceTimer)
+      this._diceTimer = null
+    }
   },
 
   loadProfile() {
@@ -116,7 +140,7 @@ Page({
     }
 
     // 后台静默刷新
-    cloud.getUserStats().then(res => {
+    cloud.appInit().then(res => {
       if (res.code === 0) {
         const stats = res.data
         const ties = Math.max(0, (stats.games || 0) - (stats.wins || 0) - (stats.losses || 0))
@@ -203,9 +227,7 @@ Page({
   },
 
   onNicknameInput(e) {
-    const value = e.detail.value || ''
-    if (!value) return
-    this.setData({ editNickname: value })
+    this.setData({ editNickname: e.detail.value })
   },
 
   async onConfirmNickname() {
@@ -258,6 +280,8 @@ Page({
 
   // ===== 工具箱 - 地方玩法 =====
   loadRuleTemplates() {
+    if (this._templatesLoadedAt && Date.now() - this._templatesLoadedAt < 60000) return
+
     const selectedRuleId = wx.getStorageSync('selectedRuleId') || ''
     const selectedRuleName = wx.getStorageSync('selectedRuleName') || ''
     this.setData({ selectedRuleId, selectedRuleName })
@@ -275,6 +299,7 @@ Page({
 
     // 先用内置分类填充，云函数返回后再替换
     this.setData({ ruleCategories: BUILTIN_CATEGORIES, expandedCategory })
+    this._templatesLoadedAt = Date.now()
 
     cloud.getRuleTemplates().then(res => {
       if (res.code === 0 && res.data.templates && res.data.templates.length > 0) {
@@ -418,18 +443,18 @@ Page({
     this.setData({ diceRolling: true })
 
     const finalValues = [
-      Math.ceil(Math.random() * 6),
-      Math.ceil(Math.random() * 6)
+      Math.floor(Math.random() * 6) + 1,
+      Math.floor(Math.random() * 6) + 1
     ]
 
     let elapsed = 0
     const roll = () => {
       elapsed += 60
       if (elapsed < 600) {
-        this._setDiceValues([Math.ceil(Math.random() * 6), Math.ceil(Math.random() * 6)])
+        this._setDiceValues([Math.floor(Math.random() * 6) + 1, Math.floor(Math.random() * 6) + 1])
         this._diceTimer = setTimeout(roll, 60)
       } else if (elapsed < 1000) {
-        this._setDiceValues([Math.ceil(Math.random() * 6), Math.ceil(Math.random() * 6)])
+        this._setDiceValues([Math.floor(Math.random() * 6) + 1, Math.floor(Math.random() * 6) + 1])
         this._diceTimer = setTimeout(roll, 120)
       } else {
         this._setDiceValues(finalValues)
@@ -693,7 +718,7 @@ Page({
           const wins = stats.wins || 0
           const losses = stats.losses || 0
           const ties = stats.ties || 0
-          const winRate = parseInt(stats.winRate) || 0
+          const winRate = Math.round(parseFloat(stats.winRate)) || 0
 
           const statsY = 120
           const colW = (W - P * 2) / 4

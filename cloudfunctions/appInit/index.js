@@ -1,55 +1,84 @@
-// 云函数：getUserStats - 获取用户统计数据
+// 云函数：appInit - 合并 login + getUserStats，一次调用完成首页所有初始化
 const cloud = require('wx-server-sdk')
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
 const db = cloud.database()
+const _ = db.command
 
 exports.main = async (event, context) => {
+  if (event.action === 'ping') return { code: 0, data: 'pong' }
+
   const wxContext = cloud.getWXContext()
   const openid = wxContext.OPENID
 
   try {
-    // 获取用户信息
+    // ===== 1. 登录/注册 =====
+    let user
+    let isNew = false
     const userRes = await db.collection('users').where({ _id: openid }).get()
-    if (userRes.data.length === 0) {
-      return { code: 404, message: '用户不存在' }
-    }
-    const user = userRes.data[0]
 
-    // 计算胜率
+    if (userRes.data.length > 0) {
+      user = userRes.data[0]
+      // 检查每日活跃（东八区日期）
+      const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10)
+      if (user.lastActiveDate !== today) {
+        await db.collection('users').where({ _id: openid }).update({
+          data: {
+            activeDays: _.inc(1),
+            lastActiveDate: today,
+            updatedAt: db.serverDate()
+          }
+        })
+        user.activeDays = (user.activeDays || 0) + 1
+        user.lastActiveDate = today
+      }
+    } else {
+      // 新用户
+      isNew = true
+      const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10)
+      user = {
+        _id: openid,
+        nickname: '微信用户',
+        avatarUrl: '',
+        totalScore: 0,
+        wins: 0,
+        losses: 0,
+        games: 0,
+        globalRank: 0,
+        winStreak: 0,
+        roomsCreated: 0,
+        activeDays: 1,
+        lastActiveDate: today,
+        achievements: [],
+        createdAt: db.serverDate()
+      }
+      await db.collection('users').add({ data: user })
+    }
+
+    // ===== 2. 获取统计数据 =====
     const totalGames = user.games || (user.wins + user.losses) || 0
     const winRate = totalGames > 0 ? ((user.wins / totalGames) * 100).toFixed(2) : '0.00'
 
-    // 获取战绩历史（最近的房间记录）
-    const historyRes = await db.collection('scoreLogs')
-      .where({
-        'fromUser.userId': openid
-      })
-      .orderBy('createdAt', 'desc')
-      .limit(50)
-      .get()
+    // 并行查询：历史记录 + 房间列表 + 排名
+    const [historyRes, roomsRes, globalCountRes] = await Promise.all([
+      db.collection('scoreLogs')
+        .where({ 'fromUser.userId': openid })
+        .orderBy('createdAt', 'desc')
+        .limit(50)
+        .get(),
+      db.collection('rooms')
+        .where({ members: _.elemMatch({ userId: openid }) })
+        .orderBy('createdAt', 'desc')
+        .limit(20)
+        .get(),
+      db.collection('users')
+        .where({ totalScore: _.gt(user.totalScore) })
+        .count()
+    ])
 
-    // 获取用户参与的所有房间
-    const roomsRes = await db.collection('rooms')
-      .where({
-        members: db.command.elemMatch({
-          userId: openid
-        })
-      })
-      .orderBy('createdAt', 'desc')
-      .limit(20)
-      .get()
-
-    // 计算排名：用 count 查询代替拉取 100 条完整用户文档
-    const globalCountRes = await db.collection('users')
-      .where({
-        totalScore: db.command.gt(user.totalScore)
-      })
-      .count()
     const globalRank = globalCountRes.total + 1
-    // friendRank 在无好友系统时等同于 globalRank
     const friendRank = globalRank
 
-    // 自动归档：超过 10 分钟无操作的活跃房间自动归档（测试用）
+    // ===== 3. 自动归档超时房间（10 分钟） =====
     const AUTO_ARCHIVE_MS = 10 * 60 * 1000
     const now = Date.now()
     const staleActiveRooms = roomsRes.data.filter(r => {
@@ -58,10 +87,8 @@ exports.main = async (event, context) => {
       return (now - lastActive) > AUTO_ARCHIVE_MS
     })
 
-    // 批量归档过期房间
     if (staleActiveRooms.length > 0) {
       const archivePromises = staleActiveRooms.map(async r => {
-        // 归档房间
         await db.collection('rooms').doc(r._id).update({
           data: {
             status: 'archived',
@@ -70,17 +97,12 @@ exports.main = async (event, context) => {
             updatedAt: db.serverDate()
           }
         })
-
-        // 更新每个成员的胜负统计
         const members = r.members || []
         const statsUpdates = members.map(m => {
           const score = m.score || 0
-          const update = { games: db.command.inc(1) }
-          if (score > 0) {
-            update.wins = db.command.inc(1)
-          } else if (score < 0) {
-            update.losses = db.command.inc(1)
-          }
+          const update = { games: _.inc(1) }
+          if (score > 0) update.wins = _.inc(1)
+          else update.losses = _.inc(1)
           return db.collection('users').where({ _id: m.userId }).update({ data: update })
         })
         await Promise.all(statsUpdates)
@@ -88,7 +110,7 @@ exports.main = async (event, context) => {
       await Promise.all(archivePromises)
     }
 
-    // 提取活跃房间（排除已自动归档的）
+    // 提取活跃房间（排除已归档的）
     const staleIds = new Set(staleActiveRooms.map(r => r._id))
     const activeRooms = roomsRes.data
       .filter(r => r.status === 'active' && !staleIds.has(r._id))
@@ -103,18 +125,14 @@ exports.main = async (event, context) => {
         updatedAt: r.updatedAt
       }))
 
-    // 提取最近 48 小时内被自动归档的房间（用于通知）
-    // 注意：staleActiveRooms 在本函数中被懒归档，但 roomsRes.data 中 status 仍为 active
-    // 因此需同时匹配 staleIds 中的房间
+    // 最近 48 小时内自动归档的房间（用于通知）
     const ARCHIVE_NOTIFY_MS = 48 * 60 * 60 * 1000
     const recentlyArchived = roomsRes.data
       .filter(r => {
-        // 已被之前归档过的房间
         if (r.status === 'archived' && r.archivedReason === 'auto_timeout' && r.archivedAt) {
           const archivedTime = new Date(r.archivedAt).getTime()
           return (now - archivedTime) < ARCHIVE_NOTIFY_MS
         }
-        // 本次懒归档的房间（status 仍为 active 但在 staleIds 中）
         if (staleIds.has(r._id)) return true
         return false
       })
@@ -133,7 +151,10 @@ exports.main = async (event, context) => {
 
     return {
       code: 0,
+      isNew,
       data: {
+        // 用户基本信息
+        _id: user._id,
         nickname: user.nickname,
         avatarUrl: user.avatarUrl,
         totalScore: user.totalScore,
@@ -143,11 +164,11 @@ exports.main = async (event, context) => {
         winRate,
         friendRank: friendRank || '-',
         globalRank,
-        // 成就相关字段
         winStreak: user.winStreak || 0,
         roomsCreated: user.roomsCreated || 0,
         activeDays: user.activeDays || 0,
         achievements: user.achievements || [],
+        // 业务数据
         activeRooms,
         recentlyArchived,
         history: historyRes.data,

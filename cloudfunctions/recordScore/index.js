@@ -84,9 +84,9 @@ exports.main = async (event, context) => {
       data: updateData
     })
 
-    // 记录分数日志
-    const now = new Date()
-    const timeStr = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+    // 记录分数日志（服务端为 UTC，需手动偏移至东八区）
+    const now = new Date(Date.now() + 8 * 3600 * 1000)
+    const timeStr = `${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${String(now.getUTCDate()).padStart(2, '0')} ${String(now.getUTCHours()).padStart(2, '0')}:${String(now.getUTCMinutes()).padStart(2, '0')}`
 
     await transaction.collection('scoreLogs').add({
       data: {

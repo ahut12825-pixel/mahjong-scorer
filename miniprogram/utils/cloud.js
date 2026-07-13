@@ -1,4 +1,5 @@
-// utils/cloud.js - 云函数调用封装
+// utils/cloud.js - 云函数调用封装（合并后版本）
+// 4 个云函数容器：appInit / roomService / userService / recordScore
 
 const db = wx.cloud.database()
 
@@ -17,19 +18,51 @@ function callCloud(name, data = {}) {
   })
 }
 
+// ===== appInit（合并 login + getUserStats） =====
+
 /**
- * 用户登录/注册
+ * 初始化应用：登录/注册 + 获取全部统计数据
+ * 返回 { code, isNew, data: { 用户信息 + 统计 + 活跃房间 + 历史 } }
  */
-function login() {
-  return callCloud('login')
+function appInit() {
+  return callCloud('appInit')
+}
+
+// ===== roomService（合并 create/join/settle/close） =====
+
+/**
+ * 创建房间
+ * @param {string} ruleTemplateId - 规则模板ID（可选）
+ */
+function createRoom(ruleTemplateId) {
+  return callCloud('roomService', { action: 'create', ruleTemplateId })
 }
 
 /**
  * 加入房间
+ * @param {string} roomCode - 房间编号
  */
 function joinRoom(roomCode) {
-  return callCloud('joinRoom', { roomCode })
+  return callCloud('roomService', { action: 'join', roomCode })
 }
+
+/**
+ * 结算房间（归零分数）
+ * @param {string} roomId - 房间ID
+ */
+function settleRoom(roomId) {
+  return callCloud('roomService', { action: 'settle', roomId })
+}
+
+/**
+ * 结束房间（归档）
+ * @param {string} roomId - 房间ID
+ */
+function closeRoom(roomId) {
+  return callCloud('roomService', { action: 'close', roomId })
+}
+
+// ===== recordScore（独立，高频+事务） =====
 
 /**
  * 记录分数
@@ -42,42 +75,45 @@ function recordScore(roomId, toUserId, toNickname, score) {
   return callCloud('recordScore', { roomId, toUserId, toNickname, score })
 }
 
-/**
- * 结算房间（归零分数）
- */
-function settleRoom(roomId) {
-  return callCloud('settleRoom', { roomId })
-}
+// ===== userService（合并 updateProfile/unlockAchievement/saveTemplate/getTemplates） =====
 
 /**
- * 结束房间（归档）
- */
-function closeRoom(roomId) {
-  return callCloud('closeRoom', { roomId })
-}
-
-/**
- * 获取用户统计数据
- */
-function getUserStats() {
-  return callCloud('getUserStats')
-}
-
-/**
- * 更新昵称（全局生效，自动同步所有活跃房间）
- * @param {string} nickname - 新昵称
- */
-function updateNickname(nickname) {
-  return callCloud('updateNickname', { nickname })
-}
-
-/**
- * 更新用户资料（昵称和/或头像）
- * 实际调用 updateNickname 云函数，该云函数同时支持 nickname 和 avatarUrl 参数
+ * 更新用户资料（昵称和/或头像，全局 + 所有活跃房间同步）
  * @param {object} data - { nickname?: string, avatarUrl?: string }
  */
 function updateProfile(data) {
-  return callCloud('updateNickname', data)
+  return callCloud('userService', { action: 'updateProfile', ...data })
+}
+
+/**
+ * 更新昵称（兼容旧调用）
+ * @param {string} nickname - 新昵称
+ */
+function updateNickname(nickname) {
+  return updateProfile({ nickname })
+}
+
+/**
+ * 解锁成就徽章
+ * @param {string[]} achievementIds - 要解锁的成就ID列表
+ */
+function unlockAchievement(achievementIds) {
+  return callCloud('userService', { action: 'unlockAchievement', achievementIds })
+}
+
+/**
+ * 获取地方玩法模板列表
+ */
+function getRuleTemplates() {
+  return callCloud('userService', { action: 'getTemplates' })
+}
+
+/**
+ * 保存/更新用户自定义玩法模板
+ * @param {object} data - { templateId?, name, quickScores, teaFund?, description? }
+ */
+function saveRuleTemplate(data) {
+  return callCloud('userService', { action: 'saveTemplate', ...data })
 }
 
 /**
@@ -87,46 +123,14 @@ function getDb() {
   return db
 }
 
-/**
- * 解锁成就徽章
- * @param {string[]} achievementIds - 要解锁的成就ID列表
- */
-function unlockAchievement(achievementIds) {
-  return callCloud('unlockAchievement', { achievementIds })
-}
-
-/**
- * 获取地方玩法模板列表
- */
-function getRuleTemplates() {
-  return callCloud('getRuleTemplates')
-}
-
-/**
- * 保存/更新用户自定义玩法模板
- * @param {object} data - { templateId?, name, quickScores, teaFund?, description? }
- */
-function saveRuleTemplate(data) {
-  return callCloud('saveRuleTemplate', data)
-}
-
-/**
- * 创建房间（可选规则模板）
- * @param {string} ruleTemplateId - 规则模板ID（可选）
- */
-function createRoom(ruleTemplateId) {
-  return callCloud('createRoom', ruleTemplateId ? { ruleTemplateId } : {})
-}
-
 module.exports = {
   callCloud,
-  login,
+  appInit,
   createRoom,
   joinRoom,
   recordScore,
   settleRoom,
   closeRoom,
-  getUserStats,
   updateNickname,
   updateProfile,
   unlockAchievement,

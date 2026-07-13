@@ -1,0 +1,9 @@
+{
+  "triggers": [
+    {
+      "name": "keepAlive",
+      "type": "timer",
+      "config": "0 */5 * * * * *"
+    }
+  ]
+}

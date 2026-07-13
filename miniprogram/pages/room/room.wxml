@@ -8,6 +8,12 @@
 
   <!-- 红色头部 -->
   <view class="room-header">
+    <view class="header-nav">
+      <view class="nav-home-btn" bindtap="onGoHome">
+        <text class="nav-home-arrow">‹</text>
+        <text>首页</text>
+      </view>
+    </view>
     <view class="header-content">
       <view class="room-title-row">
         <text class="room-label">房间号</text>
@@ -40,8 +46,11 @@
   </view>
 
   <!-- 邀请朋友区 -->
-  <view class="card invite-card">
-    <view class="card-title">邀请朋友加入</view>
+  <view class="card invite-card" wx:if="{{showInviteCard}}">
+    <view class="invite-card-header">
+      <view class="card-title">邀请朋友加入</view>
+      <view class="invite-close-btn" bindtap="onCloseInviteCard">×</view>
+    </view>
     <view class="card-desc">通过微信分享房间号，好友输入后即可加入</view>
     <button class="btn-share" open-type="share">
       <text class="btn-share-icon">📤</text>
@@ -104,7 +113,7 @@
         <view class="log-settle" wx:if="{{item.type === 'settle'}}">
           <view class="settle-left">
             <text class="settle-icon">🔄</text>
-            <text class="settle-text">{{item.fromUser.nickname}} 发起了结算归零</text>
+            <text class="settle-text">{{item.fromUser.nickname || '未知'}} 发起了结算归零</text>
           </view>
           <text class="settle-time">{{item.timeStr}}</text>
         </view>
@@ -114,9 +123,9 @@
             <view class="log-dot {{item.score >= 0 ? 'dot-pos' : 'dot-neg'}}"></view>
             <view class="log-info">
               <view class="log-names">
-                <text class="log-from">{{item.fromUser.nickname}}</text>
+                <text class="log-from">{{item.fromUser.nickname || '未知'}}</text>
                 <text class="log-arrow">→</text>
-                <text class="log-to">{{item.toUser.nickname}}</text>
+                <text class="log-to">{{item.toUser.nickname || '未知'}}</text>
               </view>
               <text class="log-time">{{item.timeStr || ''}}</text>
             </view>
@@ -157,23 +166,17 @@
     <view class="settings-panel" catchtap="">
       <view class="settings-title">房间设置</view>
 
+      <!-- 修改头像 -->
+      <button class="settings-avatar-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
+        <image class="settings-avatar" src="{{myInfo.avatarUrl || '/images/default-avatar.jpg'}}" mode="aspectFill" />
+        <text class="settings-label">修改头像</text>
+        <text class="settings-value">> </text>
+      </button>
+
       <!-- 修改昵称 -->
-      <view class="settings-item" wx:if="{{!editingNickname}}" bindtap="onEditNickname">
+      <view class="settings-item" bindtap="onEditNickname">
         <text class="settings-label">修改昵称</text>
         <text class="settings-value">{{myInfo.nickname || '未设置'}}  ></text>
-      </view>
-      <view class="settings-item nickname-edit" wx:if="{{editingNickname}}">
-        <text class="settings-label">输入昵称</text>
-        <input
-          class="nickname-input"
-          value="{{newNickname}}"
-          bindinput="onNicknameInput"
-          bindconfirm="onNicknameConfirm"
-          maxlength="12"
-          focus="{{nicknameFocus}}"
-          placeholder="请输入昵称"
-        />
-        <text class="nickname-confirm" bindtap="onNicknameConfirm">确定</text>
       </view>
 
       <!-- 音效开关 -->
@@ -182,18 +185,38 @@
         <switch checked="{{soundEnabled}}" color="#e53935" />
       </view>
 
-      <!-- 结束房间 -->
-      <view class="settings-item warn" bindtap="onCloseRoom">
+      <!-- 结束房间（仅房主可见） -->
+      <view class="settings-item warn" wx:if="{{isOwner}}" bindtap="onCloseRoom">
         <text>结束房间</text>
       </view>
 
       <!-- 退出房间 -->
-      <view class="settings-item danger" bindtap="onExitRoom">
+      <view class="settings-item {{isOwner ? 'danger' : 'warn'}}" bindtap="onExitRoom">
         <text>退出房间</text>
       </view>
 
       <view class="settings-cancel" bindtap="onCloseSettings">
         <text>取消</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 昵称编辑浮层 -->
+  <view class="nickname-overlay" wx:if="{{editingNickname}}" bindtap="onCancelNickname">
+    <view class="nickname-modal" catchtap="">
+      <view class="nickname-modal-title">修改昵称</view>
+      <input
+        class="nickname-modal-input"
+        value="{{newNickname}}"
+        bindinput="onNicknameInput"
+        bindconfirm="onNicknameConfirm"
+        maxlength="12"
+        focus="{{nicknameFocus}}"
+        placeholder="请输入昵称"
+      />
+      <view class="nickname-modal-btns">
+        <view class="nickname-modal-btn cancel" bindtap="onCancelNickname">取消</view>
+        <view class="nickname-modal-btn confirm" bindtap="onNicknameConfirm">确定</view>
       </view>
     </view>
   </view>

@@ -1,7 +1,6 @@
 {
-  "name": "joinRoom",
+  "name": "keepAlive",
   "version": "1.0.0",
-  "description": "加入房间云函数",
   "main": "index.js",
   "dependencies": {
     "wx-server-sdk": "~2.6.3"

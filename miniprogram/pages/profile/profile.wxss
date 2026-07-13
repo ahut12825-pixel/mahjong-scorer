@@ -44,7 +44,6 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8rpx;
   flex-shrink: 0;
 }
 
@@ -54,10 +53,10 @@
   background: transparent;
   border: none;
   line-height: normal;
-  width: 100rpx;
-  height: 100rpx;
-  border-radius: 50%;
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8rpx;
 }
 
 .avatar-btn::after {

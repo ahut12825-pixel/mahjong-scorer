@@ -1088,3 +1088,145 @@
   font-size: 28rpx;
   color: #999;
 }
+
+/* ===== 新用户设置弹窗 ===== */
+.setup-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0,0,0,0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.setup-modal {
+  width: 85%;
+  background: #fff;
+  border-radius: 24rpx;
+  padding: 48rpx 40rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.setup-title {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: #333;
+  margin-bottom: 12rpx;
+}
+
+.setup-subtitle {
+  font-size: 26rpx;
+  color: #999;
+  margin-bottom: 40rpx;
+}
+
+/* 头像 */
+.setup-avatar-area {
+  margin-bottom: 36rpx;
+}
+
+.setup-avatar-btn {
+  position: relative;
+  width: 160rpx;
+  height: 160rpx;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: none;
+  line-height: normal;
+}
+
+.setup-avatar-btn::after {
+  display: none;
+}
+
+.setup-avatar-img {
+  width: 160rpx;
+  height: 160rpx;
+  border-radius: 50%;
+  background: #f0f0f0;
+  display: block;
+}
+
+.setup-avatar-edit {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 44rpx;
+  background: rgba(0,0,0,0.45);
+  border-radius: 0 0 80rpx 80rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.setup-avatar-edit text {
+  font-size: 20rpx;
+  color: #fff;
+}
+
+/* 昵称输入 */
+.setup-nickname-area {
+  width: 100%;
+  margin-bottom: 40rpx;
+}
+
+.setup-input-label {
+  font-size: 26rpx;
+  color: #666;
+  margin-bottom: 12rpx;
+}
+
+.setup-nickname-input {
+  width: 100%;
+  height: 88rpx;
+  background: #f5f5f5;
+  border-radius: 12rpx;
+  padding: 0 24rpx;
+  font-size: 30rpx;
+  color: #333;
+  box-sizing: border-box;
+}
+
+/* 确认按钮 */
+.setup-confirm-btn {
+  width: 100%;
+  height: 88rpx;
+  line-height: 88rpx;
+  background: linear-gradient(135deg, #e53935, #c62828);
+  color: #fff;
+  font-size: 30rpx;
+  font-weight: 600;
+  border-radius: 44rpx;
+  border: none;
+  margin-bottom: 20rpx;
+}
+
+.setup-confirm-btn::after {
+  border: none;
+}
+
+.setup-confirm-btn[disabled] {
+  opacity: 0.6;
+}
+
+/* 跳过 */
+.setup-skip {
+  padding: 8rpx 0;
+}
+
+.setup-skip text {
+  font-size: 26rpx;
+  color: #999;
+}
+
+.setup-skip:active text {
+  color: #666;
+}
