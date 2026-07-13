@@ -43,7 +43,7 @@ exports.main = async (event, context) => {
 
       // 逐条归档 + 写审计日志
       const tasks = rooms.map(async (room) => {
-        // 二次校验：防止定时器和 getUserStats 懒归档并发冲突
+        // 二次校验：防止定时器和 appInit 懒归档并发冲突
         // 用事务级别的 doc().get() 取最新状态
         let latest
         try {
@@ -54,7 +54,7 @@ exports.main = async (event, context) => {
         }
 
         if (latest.data.status !== 'active') {
-          // 已被 getUserStats 懒归档或手动结束，跳过
+          // 已被 appInit 懒归档或手动结束，跳过
           return
         }
 

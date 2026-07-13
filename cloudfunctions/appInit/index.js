@@ -83,9 +83,67 @@ exports.main = async (event, context) => {
     const globalRank = globalCountRes.total + 1
     const now = Date.now()
 
-    // 提取活跃房间
+    // ===== 懒归档兜底：检查该用户名下超过 2 小时无操作的活跃房间 =====
+    const LAZY_ARCHIVE_MS = 2 * 60 * 60 * 1000
+    const lazyArchivedIds = new Set()
+
+    const staleRooms = roomsRes.data.filter(r => {
+      if (r.status !== 'active') return false
+      const updated = r.updatedAt ? new Date(r.updatedAt).getTime() : 0
+      return (now - updated) > LAZY_ARCHIVE_MS
+    })
+
+    if (staleRooms.length > 0) {
+      await Promise.all(staleRooms.map(async (room) => {
+        try {
+          // 二次校验最新状态，防止与定时器并发冲突
+          const latest = await db.collection('rooms').doc(room._id).get()
+          if (latest.data.status !== 'active') return
+
+          await db.collection('rooms').doc(room._id).update({
+            data: {
+              status: 'archived',
+              archivedAt: db.serverDate(),
+              archivedReason: 'auto_timeout',
+              updatedAt: db.serverDate()
+            }
+          })
+
+          // 更新成员胜负统计
+          const members = room.members || []
+          await Promise.all(members.map(m => {
+            const score = m.score || 0
+            const update = { games: _.inc(1) }
+            if (score > 0) update.wins = _.inc(1)
+            else if (score < 0) update.losses = _.inc(1)
+            return db.collection('users').where({ _id: m.userId }).update({ data: update })
+          }))
+
+          // 审计日志
+          const time = new Date(Date.now() + 8 * 3600 * 1000)
+          const timeStr = `${time.getUTCFullYear()}/${String(time.getUTCMonth() + 1).padStart(2, '0')}/${String(time.getUTCDate()).padStart(2, '0')} ${String(time.getUTCHours()).padStart(2, '0')}:${String(time.getUTCMinutes()).padStart(2, '0')}`
+          await db.collection('scoreLogs').add({
+            data: {
+              roomId: room._id,
+              type: 'close',
+              fromUser: { userId: 'system', nickname: '系统' },
+              toUser: { userId: '', nickname: '' },
+              score: 0,
+              timeStr: `[自动结束] ${timeStr}`,
+              createdAt: db.serverDate()
+            }
+          })
+
+          lazyArchivedIds.add(room._id)
+        } catch (e) {
+          // 单条归档失败不影响其他房间
+        }
+      }))
+    }
+
+    // 提取活跃房间（排除刚被懒归档的）
     const activeRooms = roomsRes.data
-      .filter(r => r.status === 'active')
+      .filter(r => r.status === 'active' && !lazyArchivedIds.has(r._id))
       .map(r => ({
         roomId: r._id,
         roomCode: r.roomCode,

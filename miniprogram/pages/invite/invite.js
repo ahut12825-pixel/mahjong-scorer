@@ -7,6 +7,7 @@ Page({
     roomCode: '',
     qrUrl: '',
     qrLoading: true,
+    qrError: '',
     statusBarHeight: 20
   },
 
@@ -24,20 +25,20 @@ Page({
   async _loadQrCode() {
     const { roomCode } = this.data
     if (!roomCode) {
-      this.setData({ qrLoading: false })
+      this.setData({ qrLoading: false, qrError: '缺少房间号' })
       return
     }
     try {
       const res = await cloud.getInviteQR(roomCode)
       if (res.code === 0 && res.tempFileURL) {
-        this.setData({ qrUrl: res.tempFileURL, qrLoading: false })
+        this.setData({ qrUrl: res.tempFileURL, qrLoading: false, qrError: '' })
       } else {
         console.warn('获取小程序码失败:', res.message)
-        this.setData({ qrLoading: false })
+        this.setData({ qrLoading: false, qrError: res.message || '生成失败' })
       }
     } catch (err) {
       console.error('获取小程序码异常:', err)
-      this.setData({ qrLoading: false })
+      this.setData({ qrLoading: false, qrError: err.message || '网络异常' })
     }
   },
 

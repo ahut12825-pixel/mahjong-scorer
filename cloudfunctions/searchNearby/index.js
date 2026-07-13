@@ -6,7 +6,7 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
 
 // ====== 高德地图 Key ======
 // https://console.amap.com → 应用管理 → 创建应用 → 添加 Key（Web服务）
-const AMAP_KEY = process.env.AMAP_KEY || ''
+const AMAP_KEY = 'aa2db61be81626e317d926c3d48948f7'
 // =========================
 
 // ====== 搜索过滤关键词 ======

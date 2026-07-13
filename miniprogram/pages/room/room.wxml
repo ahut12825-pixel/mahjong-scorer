@@ -32,13 +32,17 @@
           <text>复制</text>
         </view>
       </view>
-      <!-- 当前玩法标签 -->
-      <view class="room-rule-tag" wx:if="{{roomData.ruleName}}">
+      <!-- 当前玩法标签（点击打开规则选择器） -->
+      <view class="room-rule-tag" bindtap="onShowRulePicker">
         <text class="rule-tag-icon">🀄</text>
-        <text class="rule-tag-text">{{roomData.ruleName}}</text>
+        <text class="rule-tag-text">{{roomData.ruleName || '设置玩法'}}</text>
+        <text class="rule-tag-arrow">›</text>
       </view>
       <!-- 操作按钮行 -->
       <view class="action-buttons">
+        <view class="action-btn fan-calc-btn" wx:if="{{isSichuan}}" bindtap="onOpenFanCalc">
+          <text>🧮 番数</text>
+        </view>
         <view class="action-btn pink" bindtap="onShowQr">
           <text>邀请</text>
         </view>
@@ -66,25 +70,33 @@
     <view class="card-hint">分享仅包含房间号，不携带成员隐私信息</view>
   </view>
 
-  <!-- 当前成员区 -->
-  <view class="members-section">
-    <view class="section-title">当前房间成员</view>
+  <!-- 成员宫格区 -->
+  <view class="grid-section">
     <view class="members-grid" wx:if="{{members.length > 0}}">
+      <!-- 茶金卡片（首格） -->
+      <view class="grid-card tea-fund-card">
+        <text class="tea-fund-icon">🍵</text>
+        <text class="tea-fund-label">茶金</text>
+        <text class="tea-fund-amount">{{roomData.teaFund.currentTotal || 0}}</text>
+        <text class="tea-fund-sub" wx:if="{{roomData.teaFund.percentage > 0}}">{{roomData.teaFund.percentage}}% / 上限{{roomData.teaFund.upperLimit}}</text>
+        <text class="tea-fund-sub" wx:else>未设置</text>
+      </view>
+      <!-- 成员卡片 -->
       <view
-        class="member-card {{myInfo && myInfo.userId === item.userId ? 'member-card-self' : ''}} {{roomData && roomData.ownerId === item.userId ? 'member-card-owner' : ''}}"
+        class="grid-card member-card {{myInfo && myInfo.userId === item.userId ? 'member-card-self' : ''}}"
         wx:for="{{members}}"
         wx:key="userId"
         bindtap="onMemberTap"
         data-member="{{item}}"
       >
         <view class="self-badge" wx:if="{{myInfo && myInfo.userId === item.userId}}">我</view>
-        <view class="member-card-avatar-wrap">
-          <image
-            class="member-card-avatar"
-            src="{{item.avatarUrl || '/images/default-avatar.jpg'}}"
-            mode="aspectFill"
-          />
-        </view>
+        <image
+          wx:if="{{item.avatarUrl}}"
+          class="member-card-avatar"
+          src="{{item.avatarUrl}}"
+          mode="aspectFill"
+        />
+        <view wx:else class="member-card-emoji" style="background:{{item._emojiBg}}">{{item._emoji}}</view>
         <text class="member-card-name">{{item.nickname || '玩家'}}</text>
         <text class="member-card-score {{item.score >= 0 ? 'score-pos' : 'score-neg'}}">
           {{item.score >= 0 ? '+' : ''}}{{item.score}}
@@ -193,6 +205,12 @@
         <text class="settings-value">{{myInfo.nickname || '未设置'}}  ></text>
       </view>
 
+      <!-- 规则设置（仅房主） -->
+      <view class="settings-item" wx:if="{{isOwner}}" bindtap="onShowRuleSettings">
+        <text class="settings-label">⚙️ 规则设置</text>
+        <text class="settings-value">茶金设置  ></text>
+      </view>
+
       <!-- 结束房间（仅房主可见） -->
       <view class="settings-item warn" wx:if="{{isOwner}}" bindtap="onCloseRoom">
         <text>结束房间</text>
@@ -205,6 +223,233 @@
 
       <view class="settings-cancel" bindtap="onCloseSettings">
         <text>取消</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 规则详情弹窗（富文本分区 + 图片） -->
+  <view class="rule-detail-modal" wx:if="{{showRuleDetail}}" catchtouchmove="preventBubble">
+    <view class="modal-mask" bindtap="onCloseRuleDetail"></view>
+    <view class="rule-detail-body">
+      <!-- 头部 -->
+      <view class="rule-detail-header">
+        <view class="rule-detail-title-row">
+          <text class="rule-detail-icon">🀄</text>
+          <text class="rule-detail-name">{{ruleDetail.name}}</text>
+        </view>
+        <text class="rule-detail-desc">{{ruleDetail.description}}</text>
+        <view class="rule-detail-close-btn" bindtap="onCloseRuleDetail">
+          <text>×</text>
+        </view>
+      </view>
+      <!-- 规则分区滚动区 -->
+      <scroll-view class="rule-detail-scroll" scroll-y enhanced show-scrollbar="{{false}}">
+        <view class="rule-detail-sections" wx:if="{{ruleDetail.rules && ruleDetail.rules.length > 0}}">
+          <view class="rule-section" wx:for="{{ruleDetail.rules}}" wx:key="title" wx:for-item="section">
+            <view class="rule-section-title">{{section.title}}</view>
+            <view class="rule-section-subtitle" wx:if="{{section.subtitle}}">{{section.subtitle}}</view>
+            <view class="rule-section-items">
+              <block wx:for="{{section.items}}" wx:key="index" wx:for-item="ruleItem">
+                <view class="rule-section-item">
+                  <text class="rule-item-dot">•</text>
+                  <view class="rule-item-content">
+                    <text class="rule-item-text">{{ruleItem.text || ruleItem}}</text>
+                    <image
+                      wx:if="{{ruleItem.img}}"
+                      class="rule-tile-img"
+                      src="{{ruleItem.img}}"
+                      mode="widthFix"
+                    />
+                  </view>
+                </view>
+              </block>
+            </view>
+          </view>
+        </view>
+        <!-- 无分区详情时的回退 -->
+        <view class="rule-detail-sections" wx:else>
+          <view class="rule-section">
+            <view class="rule-section-title">玩法说明</view>
+            <view class="rule-section-items">
+              <view class="rule-section-item">
+                <text class="rule-item-dot">•</text>
+                <text class="rule-item-text">{{ruleDetail.description || '暂无详细说明'}}</text>
+              </view>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+      <!-- 底部操作 -->
+      <view class="rule-detail-footer">
+        <view wx:if="{{ruleDetail.fromPicker}}" class="rule-confirm-btn" bindtap="onConfirmRulePick">选择此玩法</view>
+        <view wx:else class="rule-detail-close-action" bindtap="onCloseRuleDetail">关闭</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 规则选择器弹窗 -->
+  <view class="rule-picker-modal" wx:if="{{showRulePicker}}">
+    <view class="rule-picker-mask" bindtap="onCloseRulePicker" catchtouchmove="preventBubble"></view>
+    <view class="rule-picker-body">
+      <!-- 头部 -->
+      <view class="rule-picker-header">
+        <text class="rule-picker-title">选择玩法</text>
+        <view class="rule-picker-close" bindtap="onCloseRulePicker">
+          <text>×</text>
+        </view>
+      </view>
+      <!-- 当前选中 -->
+      <view class="rule-picker-current" wx:if="{{roomData.ruleName}}">
+        <text class="rule-picker-current-label">当前：</text>
+        <text class="rule-picker-current-name">{{roomData.ruleName}}</text>
+      </view>
+      <!-- 分类列表 -->
+      <scroll-view class="rule-picker-scroll" scroll-y enhanced show-scrollbar="{{false}}">
+        <view class="rule-picker-categories">
+          <view class="picker-cat" wx:for="{{ruleCategories}}" wx:key="id" wx:for-item="cat">
+            <!-- 分类头 -->
+            <view class="picker-cat-header" bindtap="onTogglePickerCategory" data-cat-id="{{cat.id}}">
+              <text class="picker-cat-icon">{{cat.icon}}</text>
+              <text class="picker-cat-name">{{cat.category}}</text>
+              <text class="picker-cat-count">{{cat.children.length}}种</text>
+              <text class="picker-cat-arrow">{{expandedCategory === cat.id ? '▾' : '›'}}</text>
+            </view>
+            <!-- 子项列表 -->
+            <view class="picker-cat-children" wx:if="{{expandedCategory === cat.id}}">
+              <view
+                class="picker-rule-item {{roomData.ruleTemplateId === item._id ? 'picker-rule-selected' : ''}}"
+                wx:for="{{cat.children}}" wx:key="_id" wx:for-item="item"
+                bindtap="onShowRuleDetail" data-rule="{{item}}"
+              >
+                <view class="picker-rule-info">
+                  <text class="picker-rule-name">{{item.name}}</text>
+                  <text class="picker-rule-desc">{{item.description}}</text>
+                </view>
+                <text class="picker-rule-check" wx:if="{{roomData.ruleTemplateId === item._id}}">✓</text>
+              </view>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+
+  <!-- 番数计算器弹窗 -->
+  <view class="fan-modal" wx:if="{{showFanCalc}}" catchtouchmove="preventBubble">
+    <view class="modal-mask" bindtap="onCloseFanCalc"></view>
+    <view class="fan-body">
+      <view class="fan-header">
+        <text class="fan-title">🧮 四川麻将番数计算</text>
+        <view class="fan-close" bindtap="onCloseFanCalc">×</view>
+      </view>
+
+      <scroll-view class="fan-scroll" scroll-y enhanced show-scrollbar="{{false}}">
+        <view class="fan-sections">
+          <!-- 特殊番型 -->
+          <view class="fan-section">
+            <view class="fan-section-title">特殊番型</view>
+            <view class="fan-chip-group">
+              <view class="fan-chip {{fanSpecial === 'tianhu' ? 'chip-active' : ''}}" bindtap="onFanSpecialTap" data-value="tianhu">天胡</view>
+              <view class="fan-chip {{fanSpecial === 'dihu' ? 'chip-active' : ''}}" bindtap="onFanSpecialTap" data-value="dihu">地胡</view>
+              <view class="fan-chip {{fanSpecial === '' ? 'chip-active' : ''}}" bindtap="onFanSpecialTap" data-value="">无</view>
+            </view>
+          </view>
+
+          <!-- 底番 -->
+          <view class="fan-section" wx:if="{{fanSpecial === ''}}">
+            <view class="fan-section-title">底番（单选）</view>
+            <view class="fan-chip-group">
+              <view
+                class="fan-chip fan-chip-wide {{fanBase === item.key ? 'chip-active' : ''}}"
+                wx:for="{{fanBaseOptions}}" wx:key="key"
+                bindtap="onFanBaseTap" data-value="{{item.key}}"
+              >
+                <text class="chip-name">{{item.name}}</text>
+                <text class="chip-fan">{{item.fan}}番 ×{{item.multiplier}}</text>
+              </view>
+            </view>
+          </view>
+
+          <!-- 叠加番 -->
+          <view class="fan-section" wx:if="{{fanSpecial === ''}}">
+            <view class="fan-section-title">叠加番（多选，每种 +1 番）</view>
+            <view class="fan-chip-group">
+              <view
+                class="fan-chip {{fanOverlay[item.key] ? 'chip-checked' : ''}}"
+                wx:for="{{fanOverlayOptions}}" wx:key="key"
+                bindtap="onFanOverlayTap" data-key="{{item.key}}"
+              >
+                <text class="chip-check">{{fanOverlay[item.key] ? '✓' : ''}}</text>
+                <text>{{item.name}}</text>
+              </view>
+            </view>
+            <!-- 根计数 -->
+            <view class="fan-root-row">
+              <text class="fan-root-label">根（四归一组数，每根 +1 番）</text>
+              <view class="fan-root-ctrl">
+                <view class="fan-root-btn {{fanRootCount <= 0 ? 'btn-off' : ''}}" bindtap="onFanRootDec">−</view>
+                <text class="fan-root-value">{{fanRootCount}}</text>
+                <view class="fan-root-btn {{fanRootCount >= 4 ? 'btn-off' : ''}}" bindtap="onFanRootInc">+</view>
+              </view>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+
+      <!-- 结果栏 -->
+      <view class="fan-result-bar">
+        <view class="fan-result-info">
+          <text class="fan-result-formula">{{fanResult.formula}}</text>
+          <view class="fan-result-row">
+            <text class="fan-result-total">{{fanResult.totalFan === '封顶' ? '封顶' : fanResult.totalFan + '番'}}</text>
+            <text class="fan-result-multiplier">{{fanResult.multiplier === '封顶' ? '' : '×' + fanResult.multiplier}}</text>
+          </view>
+        </view>
+        <view class="fan-reset-btn" bindtap="onFanReset">重置</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 规则设置弹窗 -->
+  <view class="rule-settings-modal" wx:if="{{showRuleSettings}}" catchtouchmove="preventBubble">
+    <view class="modal-mask" bindtap="onCloseRuleSettings"></view>
+    <view class="rule-settings-body">
+      <view class="rule-settings-header">
+        <text class="rule-settings-title">⚙️ 规则设置</text>
+        <view class="rule-settings-close" bindtap="onCloseRuleSettings">×</view>
+      </view>
+
+      <scroll-view class="rule-settings-scroll" scroll-y enhanced show-scrollbar="{{false}}">
+        <!-- 茶金比例 -->
+        <view class="rs-section">
+          <view class="rs-label-row">
+            <text class="rs-label">茶金比例</text>
+            <text class="rs-hint">每次计分时按比例抽取</text>
+          </view>
+          <view class="rs-stepper">
+            <view class="rs-step-btn {{_editTeaPercentage <= 0 ? 'rs-step-off' : ''}}" bindtap="onTeaPercentDec">−</view>
+            <text class="rs-step-value">{{_editTeaPercentage}}%</text>
+            <view class="rs-step-btn {{_editTeaPercentage >= 50 ? 'rs-step-off' : ''}}" bindtap="onTeaPercentInc">+</view>
+          </view>
+        </view>
+
+        <!-- 茶金上限 -->
+        <view class="rs-section">
+          <view class="rs-label-row">
+            <text class="rs-label">茶金上限</text>
+            <text class="rs-hint">{{_editTeaUpperLimit > 0 ? '达到上限后不再扣取' : '0 = 不限'}}</text>
+          </view>
+          <view class="rs-stepper">
+            <view class="rs-step-btn {{_editTeaUpperLimit <= 0 ? 'rs-step-off' : ''}}" bindtap="onTeaLimitDec">−</view>
+            <text class="rs-step-value">{{_editTeaUpperLimit > 0 ? _editTeaUpperLimit : '不限'}}</text>
+            <view class="rs-step-btn" bindtap="onTeaLimitInc">+</view>
+          </view>
+        </view>
+      </scroll-view>
+
+      <!-- 保存按钮 -->
+      <view class="rule-settings-footer">
+        <view class="rule-settings-save-btn" bindtap="onSaveRuleSettings">保存设置</view>
       </view>
     </view>
   </view>

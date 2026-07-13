@@ -117,6 +117,15 @@ function saveRuleTemplate(data) {
 }
 
 /**
+ * 更新房间规则配置（仅房主）
+ * @param {string} roomId - 房间ID
+ * @param {object} data - { teaFund?: { percentage, upperLimit }, quickScores?: number[] }
+ */
+function updateRoomRule(roomId, data) {
+  return callCloud('roomService', { action: 'updateRule', roomId, ...data })
+}
+
+/**
  * 获取数据库实例
  */
 function getDb() {
@@ -140,6 +149,7 @@ module.exports = {
   recordScore,
   settleRoom,
   closeRoom,
+  updateRoomRule,
   updateNickname,
   updateProfile,
   unlockAchievement,

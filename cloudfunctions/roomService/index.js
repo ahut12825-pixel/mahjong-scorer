@@ -248,6 +248,64 @@ async function handleClose(event, openid) {
   return { code: 0, data: { success: true } }
 }
 
+// ===== 更新房间规则配置（仅房主） =====
+async function handleUpdateRule(event, openid) {
+  const { roomId, teaFund, quickScores, ruleTemplateId, ruleName } = event
+  if (!roomId) return { code: 400, message: '缺少房间ID' }
+
+  const roomDoc = await db.collection('rooms').doc(roomId).get()
+  const room = roomDoc.data
+
+  if (room.status !== 'active') return { code: 409, message: '房间已结束' }
+  if (room.ownerId !== openid) return { code: 401, message: '只有房主可以修改规则设置' }
+
+  const updateData = { updatedAt: db.serverDate() }
+
+  // 切换玩法
+  if (ruleTemplateId) {
+    updateData.ruleTemplateId = ruleTemplateId
+    // 自动解析规则名和快捷计分
+    let resolvedName = ruleName || ''
+    let resolvedScores = null
+    if (BUILTIN_PRESETS[ruleTemplateId]) {
+      const preset = BUILTIN_PRESETS[ruleTemplateId]
+      if (!resolvedName) resolvedName = preset.name
+      resolvedScores = preset.quickScores
+    }
+    // 尝试从 ruleTemplates 集合获取
+    try {
+      const tplRes = await db.collection('ruleTemplates').doc(ruleTemplateId).get()
+      if (tplRes.data) {
+        if (!resolvedName) resolvedName = tplRes.data.name
+        if (!resolvedScores) resolvedScores = tplRes.data.quickScores
+      }
+    } catch (e) {}
+    if (resolvedName) updateData.ruleName = resolvedName
+    if (resolvedScores) updateData.quickScores = resolvedScores
+  }
+
+  // 茶金配置
+  if (teaFund) {
+    const pct = Math.max(0, Math.min(100, Math.round(Number(teaFund.percentage) || 0)))
+    const limit = Math.max(0, Math.round(Number(teaFund.upperLimit) || 0))
+    updateData['teaFund.percentage'] = pct
+    updateData['teaFund.upperLimit'] = limit
+  }
+
+  // 快捷计分（显式传入时覆盖）
+  if (Array.isArray(quickScores) && quickScores.length > 0) {
+    const cleaned = quickScores
+      .map(v => Math.max(1, Math.min(10000, Math.round(Number(v) || 0))))
+      .filter(v => v > 0)
+      .slice(0, 8)
+    if (cleaned.length === 0) return { code: 400, message: '快捷计分至少保留一个值' }
+    updateData.quickScores = cleaned
+  }
+
+  await db.collection('rooms').doc(roomId).update({ data: updateData })
+  return { code: 0, data: { success: true } }
+}
+
 // ===== 入口分发 =====
 exports.main = async (event, context) => {
   const wxContext = cloud.getWXContext()
@@ -261,8 +319,9 @@ exports.main = async (event, context) => {
       case 'create': return await handleCreate(event, openid)
       case 'join':   return await handleJoin(event, openid)
       case 'settle': return await handleSettle(event, openid)
-      case 'close':  return await handleClose(event, openid)
-      default:       return { code: 400, message: `未知操作: ${action}` }
+      case 'close':      return await handleClose(event, openid)
+      case 'updateRule': return await handleUpdateRule(event, openid)
+      default:           return { code: 400, message: `未知操作: ${action}` }
     }
   } catch (err) {
     return { code: 500, message: err.message || '操作冲突，请重试' }

@@ -2,7 +2,67 @@
 const cloud = require('../../utils/cloud')
 const adUtil = require('../../utils/adUtil')
 const { createWatcher } = require('../../utils/watcher')
+const { BUILTIN_TEMPLATES, BUILTIN_CATEGORIES, getRulesByPresetId } = require('../../utils/rulePresets')
 const db = cloud.getDb()
+
+// 随机 emoji 头像池（无头像成员自动分配）
+const EMOJI_POOL = [
+  { emoji: '🀄', bg: '#fce4ec' },
+  { emoji: '🎴', bg: '#e8f5e9' },
+  { emoji: '🎯', bg: '#e3f2fd' },
+  { emoji: '🎲', bg: '#fff3e0' },
+  { emoji: '🃏', bg: '#f3e5f5' },
+  { emoji: '🐉', bg: '#e0f7fa' },
+  { emoji: '🐯', bg: '#fff8e1' },
+  { emoji: '🐼', bg: '#f1f8e9' },
+  { emoji: '🦊', bg: '#fbe9e7' },
+  { emoji: '🐱', bg: '#e8eaf6' },
+  { emoji: '😎', bg: '#e0f2f1' },
+  { emoji: '🤑', bg: '#fff9c4' }
+]
+
+/**
+ * 根据 userId 哈希稳定分配 emoji（同一用户每次都是同一个）
+ */
+function enrichMemberEmojis(members) {
+  if (!members || members.length === 0) return members
+  return members.map(m => {
+    if (m.avatarUrl) return m
+    // 用 userId 简单哈希取模
+    let hash = 0
+    const id = m.userId || ''
+    for (let i = 0; i < id.length; i++) {
+      hash = ((hash << 5) - hash + id.charCodeAt(i)) | 0
+    }
+    const pick = EMOJI_POOL[Math.abs(hash) % EMOJI_POOL.length]
+    return { ...m, _emoji: pick.emoji, _emojiBg: pick.bg }
+  })
+}
+
+// 番数计算器 - 底番选项（单选）
+const FAN_BASE_OPTIONS = [
+  { key: 'pinghu', name: '平胡', fan: 0, multiplier: 1 },
+  { key: 'pengpenghu', name: '碰碰胡', fan: 1, multiplier: 2 },
+  { key: 'qidui', name: '七对', fan: 2, multiplier: 4 },
+  { key: 'qingyise', name: '清一色', fan: 2, multiplier: 4 },
+  { key: 'longqidui', name: '龙七对', fan: 3, multiplier: 8 },
+  { key: 'jingoudiao', name: '金钩钓', fan: 3, multiplier: 8 },
+  { key: 'qingqidui', name: '清七对', fan: 4, multiplier: 16 },
+  { key: 'shuanglongqd', name: '双龙七对', fan: 4, multiplier: 16 },
+  { key: 'qingjingou', name: '清金钩钓', fan: 4, multiplier: 16 },
+  { key: 'sanlongqd', name: '三龙七对', fan: 5, multiplier: 32 },
+  { key: 'shibaluohan', name: '十八罗汉', fan: 5, multiplier: 32 },
+  { key: 'qingsblh', name: '清十八罗汉', fan: 6, multiplier: 64 }
+]
+
+// 番数计算器 - 叠加番选项（多选，每种 +1 番）
+const FAN_OVERLAY_OPTIONS = [
+  { key: 'zimo', name: '自摸' },
+  { key: 'ganghua', name: '杠上花' },
+  { key: 'gangpao', name: '杠上炮' },
+  { key: 'qianggang', name: '抢杠胡' },
+  { key: 'haidi', name: '海底捞月' }
+]
 
 Page({
   data: {
@@ -24,7 +84,27 @@ Page({
     statusBarHeight: 20,
     isOwner: false,
     showInviteCard: true,
-    refreshing: false
+    refreshing: false,
+    showRuleDetail: false,
+    ruleDetail: null,
+    // 番数计算器
+    isSichuan: false,
+    showFanCalc: false,
+    fanBaseOptions: FAN_BASE_OPTIONS,
+    fanOverlayOptions: FAN_OVERLAY_OPTIONS,
+    fanSpecial: '',
+    fanBase: 'pinghu',
+    fanOverlay: {},
+    fanRootCount: 0,
+    fanResult: { totalFan: 0, multiplier: 1, formula: '平胡(0番) = 0番' },
+    // 规则设置
+    showRuleSettings: false,
+    _editTeaPercentage: 0,
+    _editTeaUpperLimit: 0,
+    // 规则选择器
+    showRulePicker: false,
+    ruleCategories: BUILTIN_CATEGORIES,
+    expandedCategory: ''
   },
 
   _roomWatcher: null,
@@ -60,10 +140,43 @@ Page({
   },
 
   onUnload() {
+    this._unloaded = true
     if (this._navTimers) this._navTimers.forEach(t => clearTimeout(t))
     this._navTimers = []
     this.closeWatchers()
     adUtil.destroyBannerAd()
+  },
+
+  // 每次页面显示时同步「我的」页面的规则选择（从个人页返回时自动联动）
+  onShow() {
+    this._syncRuleFromProfile()
+  },
+
+  _syncRuleFromProfile() {
+    const roomData = this.data.roomData
+    if (!roomData || !this.data.isOwner) return
+
+    const selectedId = wx.getStorageSync('selectedRuleId') || ''
+    const selectedName = wx.getStorageSync('selectedRuleName') || ''
+    if (!selectedId) return
+
+    // 与当前房间规则一致则跳过
+    if (selectedId === roomData.ruleTemplateId) return
+
+    // 立即更新本地显示（规则标签 + 番数按钮联动）
+    this.setData({
+      'roomData.ruleTemplateId': selectedId,
+      'roomData.ruleName': selectedName || roomData.ruleName
+    })
+    this._checkIsSichuan()
+
+    // 后台同步到云端（watcher 刷新后数据保持一致）
+    cloud.updateRoomRule(this.data.roomId, {
+      ruleTemplateId: selectedId,
+      ruleName: selectedName
+    }).catch(err => {
+      console.warn('同步规则到云端失败:', err)
+    })
   },
 
   // 返回首页（清除导航栈，确保回到主页面后刷新状态）
@@ -89,10 +202,11 @@ Page({
       this.setData({
         roomData: room,
         roomCode: room.roomCode,
-        members: room.members || [],
+        members: enrichMemberEmojis(room.members || []),
         loading: false,
         isOwner: room.ownerId === this.data.myOpenId
       })
+      this._checkIsSichuan()
       this.setMyInfo(room.members)
       this.startRoomWatch(roomId)
       this.startLogWatch(roomId)
@@ -157,9 +271,10 @@ Page({
           if (room) {
             this.setData({
               roomData: room,
-              members: room.members || [],
+              members: enrichMemberEmojis(room.members || []),
               loading: false
             })
+            this._checkIsSichuan()
             this.setMyInfo(room.members)
             this._refreshLogNicknames()
           }
@@ -199,11 +314,11 @@ Page({
       this._pollTimer = null
     }
     if (this._roomWatcher) {
-      this._roomWatcher.close()
+      try { this._roomWatcher.close() } catch (e) {}
       this._roomWatcher = null
     }
     if (this._logWatcher) {
-      this._logWatcher.close()
+      try { this._logWatcher.close() } catch (e) {}
       this._logWatcher = null
     }
   },
@@ -237,7 +352,7 @@ Page({
       })
 
       if (changed) {
-        this.setData({ members: updatedMembers })
+        this.setData({ members: enrichMemberEmojis(updatedMembers) })
         this.setMyInfo(updatedMembers)
         this._refreshLogNicknames()
       }
@@ -258,7 +373,7 @@ Page({
 
   // 轮询拉取最新房间数据和计分日志
   async pollRoomData(roomId) {
-    if (!roomId) return
+    if (!roomId || this._unloaded) return
     try {
       const [roomRes, logsRes] = await Promise.all([
         db.collection('rooms').doc(roomId).get(),
@@ -269,13 +384,22 @@ Page({
           .get()
       ])
 
+      if (this._unloaded) return
+
       const room = roomRes.data
       if (room) {
+        const newMembers = room.members || []
+        const oldCount = this.data.members.length
         this.setData({
           roomData: room,
-          members: room.members || []
+          members: enrichMemberEmojis(newMembers)
         })
+        this._checkIsSichuan()
         this.setMyInfo(room.members)
+        // 仅在成员数量变化时兜底刷新头像（避免每 10 秒查一次 users 集合）
+        if (newMembers.length !== oldCount) {
+          this.refreshAvatars()
+        }
       }
 
       const logs = (logsRes.data || []).sort((a, b) => {
@@ -286,7 +410,13 @@ Page({
       this.setData({ scoreLogs: logs })
       this._refreshLogNicknames()
     } catch (err) {
-      console.error('轮询刷新失败:', err)
+      // 网络瞬时错误降级为 warn，下一轮轮询自动恢复
+      const msg = (err && err.message) || ''
+      if (msg.includes('Failed to fetch') || msg.includes('timeout') || msg.includes('network')) {
+        console.warn('轮询网络波动，将自动重试:', msg)
+      } else {
+        console.error('轮询刷新失败:', err)
+      }
     }
   },
 
@@ -298,6 +428,7 @@ Page({
     try {
       await this.pollRoomData(roomId)
       await this.refreshAvatars()
+      wx.showToast({ title: '已刷新', icon: 'success' })
     } catch (err) {
       console.error('下拉刷新失败:', err)
       wx.showToast({ title: '刷新失败', icon: 'none' })
@@ -341,6 +472,115 @@ Page({
   onCloseQrModal() {
     this.setData({ showQrModal: false })
   },
+
+  // 查看规则详情（加载内置规则分区 + 图片）
+  // 从选择器调用时传入 rule 对象，标记 fromPicker
+  async onShowRuleDetail(e) {
+    const roomData = this.data.roomData
+    if (!roomData && !e) return
+
+    // 从选择器传入的规则对象
+    const rule = e && e.currentTarget ? e.currentTarget.dataset.rule : (e || null)
+    const fromPicker = !!rule
+
+    const ruleName = rule ? rule.name : (roomData.ruleName || '未设置规则')
+    let presetId = rule ? (rule.presetId || rule._id) : (roomData.ruleTemplateId || '')
+    let description = rule ? (rule.description || '') : ''
+    const ruleId = rule ? rule._id : ''
+
+    // 从内置预设中匹配 presetId
+    if (!presetId || !getRulesByPresetId(presetId).length) {
+      const match = BUILTIN_TEMPLATES.find(t => t.name === ruleName)
+      if (match) presetId = match.presetId
+    }
+
+    // 加载规则分区详情
+    let rules = getRulesByPresetId(presetId)
+
+    // 尝试从数据库加载完整模板（如果有 ruleTemplateId）
+    const ruleTemplateId = rule ? rule._id : roomData.ruleTemplateId
+    if (ruleTemplateId) {
+      try {
+        const res = await db.collection('ruleTemplates').doc(ruleTemplateId).get()
+        if (res.data) {
+          description = res.data.description || description
+          if (res.data.rules && res.data.rules.length > 0) rules = res.data.rules
+        }
+      } catch (e) {
+        // 模板不存在（内置预设），使用已有数据
+      }
+    }
+
+    // 回退描述
+    if (!description) {
+      const tpl = BUILTIN_TEMPLATES.find(t => t.presetId === presetId)
+      description = tpl ? tpl.description : ''
+    }
+
+    this.setData({
+      showRuleDetail: true,
+      ruleDetail: { name: ruleName, description, rules, _id: ruleId, fromPicker }
+    })
+  },
+
+  onCloseRuleDetail() {
+    this.setData({ showRuleDetail: false })
+  },
+
+  // 确认选择此玩法（从规则选择器打开的详情弹窗）
+  onConfirmRulePick() {
+    const detail = this.data.ruleDetail
+    if (!detail || !detail._id) return
+
+    const id = detail._id
+    const name = detail.name
+
+    // 更新本地显示
+    this.setData({
+      'roomData.ruleTemplateId': id,
+      'roomData.ruleName': name,
+      showRuleDetail: false,
+      showRulePicker: false
+    })
+    this._checkIsSichuan()
+
+    // 写入 localStorage（与个人页联动）
+    wx.setStorageSync('selectedRuleId', id)
+    wx.setStorageSync('selectedRuleName', name)
+
+    // 同步到云端
+    cloud.updateRoomRule(this.data.roomId, {
+      ruleTemplateId: id,
+      ruleName: name
+    }).catch(err => {
+      console.warn('同步规则到云端失败:', err)
+    })
+
+    wx.showToast({ title: `已选${name}`, icon: 'success' })
+  },
+
+  // ===== 规则选择器 =====
+  onShowRulePicker() {
+    if (!this.data.isOwner) {
+      wx.showToast({ title: '只有房主可以设置', icon: 'none' })
+      return
+    }
+    this.setData({ showRulePicker: true, expandedCategory: '' })
+  },
+
+  onCloseRulePicker() {
+    this.setData({ showRulePicker: false })
+  },
+
+  onTogglePickerCategory(e) {
+    const catId = e.currentTarget.dataset.catId
+    console.log('[picker] toggle category:', catId, 'current:', this.data.expandedCategory)
+    this.setData({
+      expandedCategory: this.data.expandedCategory === catId ? '' : catId
+    })
+  },
+
+  preventBubble() {},
 
   // 设置菜单操作
   onCloseSettings() {
@@ -396,7 +636,7 @@ Page({
           return m
         })
         const myInfo = { ...this.data.myInfo, avatarUrl: newAvatar }
-        this.setData({ members, myInfo })
+        this.setData({ members: enrichMemberEmojis(members), myInfo })
         app.globalData.userInfo.avatarUrl = newAvatar
         wx.showToast({ title: '头像已更新', icon: 'success' })
       } else {
@@ -451,7 +691,7 @@ Page({
     })
     const myInfo = { ...this.data.myInfo, nickname }
 
-    this.setData({ members, myInfo, editingNickname: false, showSettings: true, nicknameFocus: false })
+    this.setData({ members: enrichMemberEmojis(members), myInfo, editingNickname: false, showSettings: true, nicknameFocus: false })
     wx.showToast({ title: '昵称已修改', icon: 'success' })
 
     // 立即刷新流水记录中的昵称（本地先更新，不等云函数返回）
@@ -474,7 +714,7 @@ Page({
         return m
       })
       const myInfo = { ...this.data.myInfo, nickname: oldNickname }
-      this.setData({ members, myInfo })
+      this.setData({ members: enrichMemberEmojis(members), myInfo })
     }
   },
 
@@ -506,25 +746,31 @@ Page({
       return log
     })
 
-    // 2. 划分轮次
+    // 2. 划分轮次（两趟：先算总轮数，再反向编号，保证越新轮次越高）
     const GAP = 10 * 60 * 1000
-    let round = 1
-    const grouped = nickUpdated.map((log, i) => {
+    let rawRound = 1
+    const rawGrouped = nickUpdated.map((log, i) => {
       let isNewRound = false
       if (i > 0) {
         const cur = log.createdAt ? new Date(log.createdAt).getTime() : 0
         const prev = nickUpdated[i - 1].createdAt ? new Date(nickUpdated[i - 1].createdAt).getTime() : 0
         if (prev - cur >= GAP) {
-          round++
+          rawRound++
           isNewRound = true
         }
       }
-      return { ...log, _round: round, _newRound: isNewRound }
+      return { ...log, _rawRound: rawRound, _newRound: isNewRound }
     })
+    const totalRounds = rawRound
+    const grouped = rawGrouped.map(log => ({
+      ...log,
+      _round: totalRounds - log._rawRound + 1,
+      _newRound: log._newRound
+    }))
 
     // 仅在昵称有变化或轮次标记需要更新时 setData
-    if (nicknameChanged || this._roundVersion !== round) {
-      this._roundVersion = round
+    if (nicknameChanged || this._roundVersion !== totalRounds) {
+      this._roundVersion = totalRounds
       this.setData({ scoreLogs: grouped })
     }
   },
@@ -595,6 +841,158 @@ Page({
         }
       }
     })
+  },
+
+  // ===== 规则设置（仅房主） =====
+  onShowRuleSettings() {
+    const roomData = this.data.roomData
+    if (!roomData) return
+    this.setData({
+      showSettings: false,
+      showRuleSettings: true,
+      _editTeaPercentage: (roomData.teaFund && roomData.teaFund.percentage) || 0,
+      _editTeaUpperLimit: (roomData.teaFund && roomData.teaFund.upperLimit) || 0
+    })
+  },
+
+  onCloseRuleSettings() {
+    this.setData({ showRuleSettings: false })
+  },
+
+  onTeaPercentInc() {
+    const v = this.data._editTeaPercentage
+    if (v >= 50) return
+    this.setData({ _editTeaPercentage: v + 1 })
+  },
+
+  onTeaPercentDec() {
+    const v = this.data._editTeaPercentage
+    if (v <= 0) return
+    this.setData({ _editTeaPercentage: v - 1 })
+  },
+
+  onTeaLimitInc() {
+    const v = this.data._editTeaUpperLimit
+    this.setData({ _editTeaUpperLimit: v + (v >= 100 ? 50 : 10) })
+  },
+
+  onTeaLimitDec() {
+    const v = this.data._editTeaUpperLimit
+    if (v <= 0) return
+    const step = v > 100 ? 50 : 10
+    this.setData({ _editTeaUpperLimit: Math.max(0, v - step) })
+  },
+
+  async onSaveRuleSettings() {
+    const { _editTeaPercentage, _editTeaUpperLimit, roomId } = this.data
+    wx.showLoading({ title: '保存中...', mask: true })
+    try {
+      await cloud.updateRoomRule(roomId, {
+        teaFund: { percentage: _editTeaPercentage, upperLimit: _editTeaUpperLimit }
+      })
+      wx.hideLoading()
+      wx.showToast({ title: '已保存', icon: 'success' })
+      this.setData({ showRuleSettings: false })
+      // watcher 会自动刷新数据
+    } catch (err) {
+      wx.hideLoading()
+      console.error('保存规则设置失败:', err)
+      wx.showToast({ title: err.message || '保存失败', icon: 'none' })
+    }
+  },
+
+  // ===== 番数计算器 =====
+  _checkIsSichuan() {
+    const roomData = this.data.roomData
+    if (!roomData) {
+      if (this.data.isSichuan) this.setData({ isSichuan: false })
+      return
+    }
+    const name = roomData.ruleName || ''
+    const isSc = name.includes('四川') || roomData.ruleTemplateId === 'sc_mahjong'
+    if (isSc !== this.data.isSichuan) this.setData({ isSichuan: isSc })
+  },
+
+  onOpenFanCalc() {
+    this.setData({ showFanCalc: true })
+    this._computeFanResult()
+  },
+
+  onCloseFanCalc() {
+    this.setData({ showFanCalc: false })
+  },
+
+  onFanSpecialTap(e) {
+    this.setData({ fanSpecial: e.currentTarget.dataset.value })
+    this._computeFanResult()
+  },
+
+  onFanBaseTap(e) {
+    this.setData({ fanBase: e.currentTarget.dataset.value })
+    this._computeFanResult()
+  },
+
+  onFanOverlayTap(e) {
+    const key = e.currentTarget.dataset.key
+    const overlay = { ...this.data.fanOverlay }
+    overlay[key] = !overlay[key]
+    this.setData({ fanOverlay: overlay })
+    this._computeFanResult()
+  },
+
+  onFanRootInc() {
+    if (this.data.fanRootCount >= 4) return
+    this.setData({ fanRootCount: this.data.fanRootCount + 1 })
+    this._computeFanResult()
+  },
+
+  onFanRootDec() {
+    if (this.data.fanRootCount <= 0) return
+    this.setData({ fanRootCount: this.data.fanRootCount - 1 })
+    this._computeFanResult()
+  },
+
+  onFanReset() {
+    this.setData({
+      fanSpecial: '',
+      fanBase: 'pinghu',
+      fanOverlay: {},
+      fanRootCount: 0
+    })
+    this._computeFanResult()
+  },
+
+  _computeFanResult() {
+    const { fanBase, fanSpecial, fanOverlay, fanRootCount } = this.data
+
+    if (fanSpecial === 'tianhu' || fanSpecial === 'dihu') {
+      const name = fanSpecial === 'tianhu' ? '天胡' : '地胡'
+      this.setData({
+        fanResult: { totalFan: '封顶', multiplier: '封顶', formula: `${name} → 直接封顶，不叠加其他番型` }
+      })
+      return
+    }
+
+    const baseOpt = FAN_BASE_OPTIONS.find(o => o.key === fanBase) || FAN_BASE_OPTIONS[0]
+    let totalFan = baseOpt.fan
+    const parts = [`${baseOpt.name}(${baseOpt.fan}番)`]
+
+    for (const opt of FAN_OVERLAY_OPTIONS) {
+      if (fanOverlay[opt.key]) {
+        totalFan += 1
+        parts.push(`${opt.name}(+1番)`)
+      }
+    }
+
+    if (fanRootCount > 0) {
+      totalFan += fanRootCount
+      parts.push(`根×${fanRootCount}(+${fanRootCount}番)`)
+    }
+
+    const multiplier = Math.pow(2, totalFan)
+    const formula = parts.join(' + ') + ` = ${totalFan}番`
+
+    this.setData({ fanResult: { totalFan, multiplier, formula } })
   },
 
   // 分享
