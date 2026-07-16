@@ -117,6 +117,16 @@ function saveRuleTemplate(data) {
 }
 
 /**
+ * 获取成员头像临时下载链接（绕过云存储安全规则限制）
+ * @param {string[]} userIds - 用户ID列表
+ * @param {object} avatarUrls - { [userId]: 'cloud://...' } 从 room.members 提取的 fileID
+ * @returns {Promise<object>} { code, data: { [userId]: tempUrl } }
+ */
+function getAvatarTempUrls(userIds, avatarUrls) {
+  return callCloud('userService', { action: 'getAvatarTempUrls', userIds, avatarUrls })
+}
+
+/**
  * 更新房间规则配置（仅房主）
  * @param {string} roomId - 房间ID
  * @param {object} data - { teaFund?: { percentage, upperLimit }, quickScores?: number[] }
@@ -155,6 +165,7 @@ module.exports = {
   unlockAchievement,
   getRuleTemplates,
   saveRuleTemplate,
+  getAvatarTempUrls,
   getInviteQR,
   getDb
 }

@@ -1,5 +1,13 @@
 <!--pages/index/index.wxml - 首页重构-->
-<view class="page-index">
+<scroll-view
+  class="page-index"
+  scroll-y
+  refresher-enabled
+  refresher-triggered="{{isRefreshing}}"
+  bindrefresherrefresh="onPullDownRefresh"
+  enhanced
+  bounces
+>
 
   <!-- 红色主题头部 -->
   <view class="hero-section" style="padding-top: {{statusBarHeight + 44}}px;">
@@ -112,6 +120,8 @@
           <text class="record-win">赢{{wins}}</text>
           <text class="record-sep">/</text>
           <text class="record-loss">输{{losses}}</text>
+          <text class="record-sep">/</text>
+          <text class="record-tie">平{{ties}}</text>
           <text class="record-sep">/</text>
           <text class="record-rate">胜率{{winRate}}%</text>
         </view>
@@ -326,4 +336,4 @@
       </view>
     </view>
   </view>
-</view>
+</scroll-view>

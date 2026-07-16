@@ -128,6 +128,7 @@ Page({
     if (cached && cached.data) {
       const stats = { ...cached.data }
       stats.ties = Math.max(0, (stats.games || 0) - (stats.wins || 0) - (stats.losses || 0))
+      stats.winRateInt = Math.round(parseFloat(stats.winRate)) || 0
       this.setData({ userInfo, stats })
       const result = checkAchievements(stats)
       this.setData({ badges: result.badges })
@@ -143,6 +144,7 @@ Page({
         const stats = res.data
         const ties = Math.max(0, (stats.games || 0) - (stats.wins || 0) - (stats.losses || 0))
         stats.ties = ties
+        stats.winRateInt = Math.round(parseFloat(stats.winRate)) || 0
         this.setData({ userInfo, stats, loading: false })
         // 写入缓存
         wx.setStorageSync('cachedStats', { data: stats, ts: Date.now() })

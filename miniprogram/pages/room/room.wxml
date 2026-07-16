@@ -486,4 +486,37 @@
       </view>
     </view>
   </view>
+
+  <!-- 首次进入房间引导浮层 -->
+  <view class="pg-mask" wx:if="{{showProfileGuide}}">
+    <view class="pg-modal">
+      <text class="pg-title">设置昵称让牌友认识你</text>
+      <text class="pg-subtitle">打牌前花 10 秒设置一下昵称和头像</text>
+
+      <view class="pg-avatar-area">
+        <button class="pg-avatar-btn" open-type="chooseAvatar" bindchooseavatar="onGuideChooseAvatar">
+          <image class="pg-avatar-img" src="{{guideAvatarPreview}}" mode="aspectFill" />
+          <view class="pg-avatar-edit"><text>选择头像</text></view>
+        </button>
+      </view>
+
+      <view class="pg-nickname-area">
+        <view class="pg-input-label">昵称</view>
+        <input class="pg-nickname-input" type="nickname"
+          placeholder="请输入昵称（最多12字）" maxlength="12"
+          bindinput="onGuideNicknameInput" value="{{guideNickname}}" />
+      </view>
+
+      <button class="pg-confirm-btn" bindtap="onCompleteGuide"
+        loading="{{guideSaving}}" disabled="{{guideSaving}}">
+        设置并继续
+      </button>
+      <view class="pg-skip" bindtap="onSkipGuide">
+        <text>稍后再说</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 隐私授权弹窗（全局组件，由 app.js onNeedPrivacyAuthorization 触发） -->
+  <privacy-popup id="privacyPopup"></privacy-popup>
 </view>

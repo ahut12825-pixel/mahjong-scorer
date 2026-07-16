@@ -6,17 +6,17 @@ Page({
   data: {
     nickname: '',
     avatarUrl: '',
-    friendRank: '-',
-    globalRank: '-',
     totalScore: 0,
     wins: 0,
     losses: 0,
+    ties: 0,
     winRate: '0.00',
     activeRooms: [],
     historyList: [],
     historyTotalCount: 0,
     historyLoaded: false,
     loading: false,
+    isRefreshing: false,
     showProfile: false,
     showRoomPicker: false,
     pickerRooms: [],
@@ -134,12 +134,13 @@ Page({
       if (res.code === 0) {
         const data = res.data
         const app = getApp()
-        app.globalData.openid = data._id
         app.globalData.userInfo = {
           nickname: data.nickname || '微信用户',
           avatarUrl: data.avatarUrl || '',
           openid: data._id
         }
+        // 统一触发 openid 就绪回调（通知扫码直接进入的页面等）
+        app.resolveOpenid(data._id)
 
         // 写入缓存，loadStats 30 秒内不再重复请求
         wx.setStorageSync('indexStatsCache', { ts: Date.now() })
@@ -151,9 +152,8 @@ Page({
           totalScore: data.totalScore || 0,
           wins: data.wins || 0,
           losses: data.losses || 0,
-          winRate: data.winRate || '0.00',
-          friendRank: data.friendRank || '-',
-          globalRank: data.globalRank || '-'
+          ties: Math.max(0, (data.games || 0) - (data.wins || 0) - (data.losses || 0)),
+          winRate: data.winRate || '0.00'
         })
 
         // 处理活跃房间
@@ -173,13 +173,33 @@ Page({
 
         // 检查归档通知
         this.checkArchiveNotifications(data.recentlyArchived || [])
+      } else {
+        // 云函数返回错误码
+        console.error('初始化返回错误:', res)
+        this._showInitRetry(res.message || '初始化失败')
       }
     } catch (err) {
       this._initPromise = null
       wx.hideLoading()
       console.error('初始化失败:', err)
+      this._showInitRetry('网络连接失败，请重试')
     }
     this.setData({ loading: false })
+  },
+
+  // 初始化失败时显示重试提示
+  _showInitRetry(message) {
+    wx.showModal({
+      title: '加载失败',
+      content: message,
+      confirmText: '重试',
+      showCancel: false,
+      success: (res) => {
+        if (res.confirm) {
+          this.initUser()
+        }
+      }
+    })
   },
 
   // 加载统计数据（带 30 秒缓存防抖，复用 appInit）
@@ -221,9 +241,8 @@ Page({
           totalScore: data.totalScore || 0,
           wins: data.wins || 0,
           losses: data.losses || 0,
-          winRate: data.winRate || '0.00',
-          friendRank: data.friendRank || '-',
-          globalRank: data.globalRank || '-'
+          ties: Math.max(0, (data.games || 0) - (data.wins || 0) - (data.losses || 0)),
+          winRate: data.winRate || '0.00'
         })
 
         // 处理活跃房间
@@ -249,6 +268,19 @@ Page({
       if (needLoading) wx.hideLoading()
       console.error('获取统计失败:', err)
     }
+  },
+
+  // 下拉刷新
+  async onPullDownRefresh() {
+    this.setData({ isRefreshing: true })
+    wx.removeStorageSync('indexStatsCache')
+    try {
+      await this.loadStats()
+      wx.showToast({ title: '已刷新', icon: 'success', duration: 800 })
+    } catch (e) {
+      wx.showToast({ title: '刷新失败', icon: 'none' })
+    }
+    this.setData({ isRefreshing: false })
   },
 
   // 格式化相对时间
@@ -361,13 +393,32 @@ Page({
     this.setData({ showRoomPicker: true, pickerRooms: this.data.activeRooms })
   },
 
-  // 新开一局：归档所有活跃房间，再创建新房
-  async onNewSession() {
-    // 未设置昵称时先引导设置
+  // 新开一局：有活跃房间时先确认，再归档创建
+  onNewSession() {
     if (this._needSetupNickname()) {
       this.setData({ showSetupModal: true, _pendingAction: 'create' })
       return
     }
+    const rooms = this.data.activeRooms
+    if (rooms.length > 0) {
+      wx.showModal({
+        title: '新开一局',
+        content: `当前有 ${rooms.length} 个进行中的房间，新开一局将自动归档现有房间，确定继续吗？`,
+        confirmText: '确定',
+        cancelText: '取消',
+        success: (res) => {
+          if (res.confirm) {
+            this._doNewSession()
+          }
+        }
+      })
+    } else {
+      this._doNewSession()
+    }
+  },
+
+  // 执行新开一局：归档所有活跃房间，再创建新房
+  async _doNewSession() {
     wx.showLoading({ title: '创建中...', mask: true })
     try {
       const rooms = this.data.activeRooms

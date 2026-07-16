@@ -1,7 +1,8 @@
 {
   "usingComponents": {
     "score-modal": "/components/score-modal/score-modal",
-    "qr-modal": "/components/qr-modal/qr-modal"
+    "qr-modal": "/components/qr-modal/qr-modal",
+    "privacy-popup": "/components/privacy-popup/privacy-popup"
   },
   "navigationStyle": "custom"
 }

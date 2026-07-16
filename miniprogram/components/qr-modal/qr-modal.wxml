@@ -15,10 +15,18 @@
 
     <!-- 二维码区域 -->
     <view class="qr-section">
-      <view class="qr-placeholder">
-        <text class="qr-icon">📱</text>
-        <text class="qr-hint">让好友扫码加入房间</text>
+      <view class="qr-image-wrap" wx:if="{{qrUrl && !qrLoading}}">
+        <image class="qr-image" src="{{qrUrl}}" mode="aspectFit" show-menu-by-longpress="{{true}}" />
       </view>
+      <view class="qr-placeholder" wx:elif="{{qrLoading}}">
+        <view class="qr-loading-dot"></view>
+        <text class="qr-hint">正在生成小程序码...</text>
+      </view>
+      <view class="qr-placeholder" wx:else>
+        <text class="qr-icon">📱</text>
+        <text class="qr-hint qr-error-hint">{{qrError || '生成失败'}}</text>
+      </view>
+      <text class="qr-scan-hint">好友用微信扫码即可加入房间</text>
     </view>
 
     <!-- 操作按钮 -->

@@ -139,6 +139,69 @@ async function handleGetTemplates(event, openid) {
   }
 }
 
+// ===== 获取头像（绕过安全规则 + 域名白名单限制） =====
+// 云函数用管理员权限下载头像文件，返回 base64 data URI
+// <image> 组件渲染 data URI 无需网络请求和域名白名单
+async function handleGetAvatarTempUrls(event, openid) {
+  const { userIds, avatarUrls } = event
+
+  // avatarUrls: { [userId]: 'cloud://...' } — 来自客户端 room.members
+  const fileMap = {}   // fileID → userId
+  const fileList = []
+
+  if (avatarUrls && typeof avatarUrls === 'object') {
+    Object.keys(avatarUrls).forEach(uid => {
+      const url = avatarUrls[uid]
+      if (url && typeof url === 'string' && url.startsWith('cloud://')) {
+        fileMap[url] = uid
+        fileList.push(url)
+      }
+    })
+  }
+
+  // 回退：若客户端未传 avatarUrls，从 users 集合查询（管理员权限）
+  if (fileList.length === 0 && userIds && Array.isArray(userIds) && userIds.length > 0) {
+    try {
+      const usersRes = await db.collection('users')
+        .where({ _id: _.in(userIds.slice(0, 20)) })
+        .field({ _id: true, avatarUrl: true })
+        .get()
+      usersRes.data.forEach(u => {
+        if (u.avatarUrl && u.avatarUrl.startsWith('cloud://')) {
+          fileMap[u.avatarUrl] = u._id
+          fileList.push(u.avatarUrl)
+        }
+      })
+    } catch (e) {
+      console.warn('[getAvatar] users collection fallback failed:', e.message)
+    }
+  }
+
+  console.log('[getAvatar] fileList count:', fileList.length)
+  if (fileList.length === 0) {
+    return { code: 0, data: {} }
+  }
+
+  const result = {}
+  for (const fileID of fileList) {
+    const uid = fileMap[fileID]
+    if (!uid) continue
+    try {
+      const dlRes = await cloud.downloadFile({ fileID })
+      if (dlRes.fileContent) {
+        const base64 = dlRes.fileContent.toString('base64')
+        result[uid] = 'data:image/jpeg;base64,' + base64
+        console.log('[getAvatar] OK', uid, 'size:', base64.length)
+      }
+    } catch (err) {
+      console.error('[getAvatar] downloadFile failed:', fileID, err.message)
+    }
+  }
+
+  console.log('[getAvatar] final count:', Object.keys(result).length)
+  return { code: 0, data: result }
+}
+
 // ===== 入口分发 =====
 exports.main = async (event, context) => {
   const wxContext = cloud.getWXContext()
@@ -153,6 +216,7 @@ exports.main = async (event, context) => {
       case 'unlockAchievement': return await handleUnlockAchievement(event, openid)
       case 'saveTemplate':      return await handleSaveTemplate(event, openid)
       case 'getTemplates':      return await handleGetTemplates(event, openid)
+      case 'getAvatarTempUrls': return await handleGetAvatarTempUrls(event, openid)
       default:                  return { code: 400, message: `未知操作: ${action}` }
     }
   } catch (err) {

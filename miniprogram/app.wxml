@@ -1,0 +1,2 @@
+<!-- app.wxml - 全局挂载隐私授权弹窗 -->
+<privacy-popup id="privacyPopup"></privacy-popup>

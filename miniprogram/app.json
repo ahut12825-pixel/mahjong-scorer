@@ -38,6 +38,9 @@
   "lazyCodeLoading": "requiredComponents",
   "cloud": true,
   "style": "v2",
+  "usingComponents": {
+    "privacy-popup": "/components/privacy-popup/privacy-popup"
+  },
   "permission": {
     "scope.userLocation": {
       "desc": "用于查找附近的棋牌室"
@@ -45,5 +48,6 @@
   },
   "requiredPrivateInfos": [
     "getLocation"
-  ]
+  ],
+  "__usePrivacyCheck__": true
 }

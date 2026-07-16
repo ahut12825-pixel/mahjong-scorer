@@ -306,6 +306,29 @@ async function handleUpdateRule(event, openid) {
   return { code: 0, data: { success: true } }
 }
 
+// ===== 获取房间数据 + 最近计分日志（绕过客户端安全规则） =====
+async function handleGetRoomData(event, openid) {
+  const { roomId } = event
+  if (!roomId) return { code: 400, message: '缺少房间ID' }
+
+  const [roomRes, logsRes] = await Promise.all([
+    db.collection('rooms').doc(roomId).get(),
+    db.collection('scoreLogs')
+      .where({ roomId })
+      .orderBy('createdAt', 'desc')
+      .limit(50)
+      .get()
+  ])
+
+  return {
+    code: 0,
+    data: {
+      room: roomRes.data,
+      scoreLogs: logsRes.data || []
+    }
+  }
+}
+
 // ===== 入口分发 =====
 exports.main = async (event, context) => {
   const wxContext = cloud.getWXContext()
@@ -321,6 +344,7 @@ exports.main = async (event, context) => {
       case 'settle': return await handleSettle(event, openid)
       case 'close':      return await handleClose(event, openid)
       case 'updateRule': return await handleUpdateRule(event, openid)
+      case 'getRoomData': return await handleGetRoomData(event, openid)
       default:           return { code: 400, message: `未知操作: ${action}` }
     }
   } catch (err) {

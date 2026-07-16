@@ -100,19 +100,6 @@
   white-space: nowrap;
 }
 
-.rank-line {
-  display: flex;
-  align-items: center;
-}
-
-.rank-tag {
-  font-size: 22rpx;
-  color: #e53935;
-  background: #ffebee;
-  padding: 4rpx 16rpx;
-  border-radius: 20rpx;
-}
-
 .edit-col {
   flex-shrink: 0;
 }

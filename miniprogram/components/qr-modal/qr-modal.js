@@ -1,4 +1,6 @@
 // components/qr-modal/qr-modal.js
+const cloud = require('../../utils/cloud')
+
 Component({
   properties: {
     visible: {
@@ -16,22 +18,44 @@ Component({
   },
 
   data: {
-    qrUrl: ''
+    qrUrl: '',
+    qrLoading: true,
+    qrError: ''
   },
 
   lifetimes: {
     attached() {
-      this.generateQrData()
+      this._loadQr()
     }
   },
 
   methods: {
-    generateQrData() {
-      // 生成包含房间编号的分享信息
+    async _loadQr() {
       const roomCode = this.properties.roomCode
-      this.setData({
-        qrUrl: `mahjong-scorer://room/${roomCode}`
-      })
+      if (!roomCode) {
+        this.setData({ qrLoading: false, qrError: '缺少房间号' })
+        return
+      }
+      // 缓存读取
+      const cacheKey = `inviteQr_${roomCode}`
+      const cached = wx.getStorageSync(cacheKey)
+      if (cached) {
+        this.setData({ qrUrl: cached, qrLoading: false, qrError: '' })
+        return
+      }
+      this.setData({ qrLoading: true })
+      try {
+        const res = await cloud.getInviteQR(roomCode)
+        if (res.code === 0 && res.tempFileURL) {
+          wx.setStorageSync(cacheKey, res.tempFileURL)
+          this.setData({ qrUrl: res.tempFileURL, qrLoading: false, qrError: '' })
+        } else {
+          this.setData({ qrLoading: false, qrError: res.message || '生成失败' })
+        }
+      } catch (err) {
+        console.error('获取小程序码异常:', err)
+        this.setData({ qrLoading: false, qrError: '网络异常' })
+      }
     },
 
     // 复制房间号
@@ -42,12 +66,6 @@ Component({
           wx.showToast({ title: '房间号已复制', icon: 'success' })
         }
       })
-    },
-
-    // 转发给好友
-    onShare() {
-      // 触发页面的 onShareAppMessage
-      this.triggerEvent('share')
     },
 
     // 关闭

@@ -1,0 +1,15 @@
+<!-- components/privacy-popup/privacy-popup.wxml -->
+<view class="pp-mask" wx:if="{{show}}" catchtouchmove="preventBubble">
+  <view class="pp-modal">
+    <view class="pp-title">隐私保护指引</view>
+    <scroll-view class="pp-content" scroll-y enhanced show-scrollbar="{{false}}">
+      <text class="pp-text">在使用「胡了没」前，请阅读并同意</text>
+      <text class="pp-link" bindtap="onViewPrivacy">《隐私保护指引》</text>
+      <text class="pp-text pp-desc">我们将严格保护你的个人信息安全，仅在必要场景下使用头像、昵称等信息用于房间内展示。</text>
+    </scroll-view>
+    <view class="pp-actions">
+      <view class="pp-btn pp-disagree" id="privacy-disagree-btn" bindtap="onDisagree">拒绝</view>
+      <button class="pp-btn pp-agree" id="privacy-agree-btn" open-type="agreePrivacyAuthorization" bindagreeprivacyauthorization="onAgree">同意</button>
+    </view>
+  </view>
+</view>

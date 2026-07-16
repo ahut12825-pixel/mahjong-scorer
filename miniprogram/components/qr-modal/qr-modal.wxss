@@ -65,8 +65,22 @@
 /* 二维码区域 */
 .qr-section {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
   margin-bottom: 40rpx;
+}
+
+.qr-image-wrap {
+  width: 360rpx;
+  height: 360rpx;
+  border-radius: 16rpx;
+  overflow: hidden;
+  background: #fff;
+}
+
+.qr-image {
+  width: 100%;
+  height: 100%;
 }
 
 .qr-placeholder {
@@ -89,6 +103,29 @@
 .qr-hint {
   font-size: 24rpx;
   color: #999;
+}
+
+.qr-error-hint {
+  color: #e53935;
+}
+
+.qr-loading-dot {
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 50%;
+  background: #e53935;
+  animation: qr-pulse 1s ease-in-out infinite;
+}
+
+@keyframes qr-pulse {
+  0%, 100% { opacity: 0.3; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
+.qr-scan-hint {
+  font-size: 24rpx;
+  color: #999;
+  margin-top: 20rpx;
 }
 
 /* 操作按钮 */

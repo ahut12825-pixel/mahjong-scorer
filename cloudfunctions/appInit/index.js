@@ -48,7 +48,6 @@ exports.main = async (event, context) => {
         wins: 0,
         losses: 0,
         games: 0,
-        globalRank: 0,
         winStreak: 0,
         roomsCreated: 0,
         activeDays: 1,
@@ -59,12 +58,8 @@ exports.main = async (event, context) => {
       await db.collection('users').add({ data: user })
     }
 
-    // ===== 2. 获取统计数据 =====
-    const totalGames = user.games || (user.wins + user.losses) || 0
-    const winRate = totalGames > 0 ? ((user.wins / totalGames) * 100).toFixed(2) : '0.00'
-
-    // 并行查询：历史记录 + 房间列表 + 排名
-    const [historyRes, roomsRes, globalCountRes] = await Promise.all([
+    // ===== 2. 并行查询：历史记录 + 房间列表 =====
+    const [historyRes, roomsRes] = await Promise.all([
       db.collection('scoreLogs')
         .where({ 'fromUser.userId': openid })
         .orderBy('createdAt', 'desc')
@@ -74,18 +69,16 @@ exports.main = async (event, context) => {
         .where({ members: _.elemMatch({ userId: openid }) })
         .orderBy('createdAt', 'desc')
         .limit(20)
-        .get(),
-      db.collection('users')
-        .where({ totalScore: _.gt(user.totalScore) })
-        .count()
+        .get()
     ])
 
-    const globalRank = globalCountRes.total + 1
     const now = Date.now()
 
     // ===== 懒归档兜底：检查该用户名下超过 2 小时无操作的活跃房间 =====
     const LAZY_ARCHIVE_MS = 2 * 60 * 60 * 1000
     const lazyArchivedIds = new Set()
+    // 追踪本次懒归档对当前用户产生的增量
+    let aaGames = 0, aaWins = 0, aaLosses = 0
 
     const staleRooms = roomsRes.data.filter(r => {
       if (r.status !== 'active') return false
@@ -119,6 +112,15 @@ exports.main = async (event, context) => {
             return db.collection('users').where({ _id: m.userId }).update({ data: update })
           }))
 
+          // 累计当前用户的增量
+          const me = members.find(m => m.userId === openid)
+          if (me) {
+            aaGames++
+            const s = me.score || 0
+            if (s > 0) aaWins++
+            else if (s < 0) aaLosses++
+          }
+
           // 审计日志
           const time = new Date(Date.now() + 8 * 3600 * 1000)
           const timeStr = `${time.getUTCFullYear()}/${String(time.getUTCMonth() + 1).padStart(2, '0')}/${String(time.getUTCDate()).padStart(2, '0')} ${String(time.getUTCHours()).padStart(2, '0')}:${String(time.getUTCMinutes()).padStart(2, '0')}`
@@ -140,6 +142,12 @@ exports.main = async (event, context) => {
         }
       }))
     }
+
+    // ===== 3. 获取统计数据（含懒归档增量） =====
+    const finalWins = (user.wins || 0) + aaWins
+    const finalLosses = (user.losses || 0) + aaLosses
+    const finalGames = (user.games || 0) + aaGames || finalWins + finalLosses
+    const winRate = finalGames > 0 ? ((finalWins / finalGames) * 100).toFixed(2) : '0.00'
 
     // 提取活跃房间（排除刚被懒归档的）
     const activeRooms = roomsRes.data
@@ -187,11 +195,10 @@ exports.main = async (event, context) => {
         nickname: user.nickname,
         avatarUrl: user.avatarUrl,
         totalScore: user.totalScore,
-        wins: user.wins || 0,
-        losses: user.losses || 0,
-        games: totalGames,
+        wins: finalWins,
+        losses: finalLosses,
+        games: finalGames,
         winRate,
-        globalRank,
         winStreak: user.winStreak || 0,
         roomsCreated: user.roomsCreated || 0,
         activeDays: user.activeDays || 0,
@@ -199,7 +206,18 @@ exports.main = async (event, context) => {
         // 业务数据
         activeRooms,
         recentlyArchived,
-        history: historyRes.data
+        history: historyRes.data,
+        // 历史房间（归档房间，用于战绩展示）
+        rooms: roomsRes.data
+          .filter(r => r.status === 'archived')
+          .map(r => ({
+            _id: r._id,
+            roomCode: r.roomCode,
+            members: r.members || [],
+            createdAt: r.createdAt,
+            archivedAt: r.archivedAt,
+            ruleTemplateId: r.ruleTemplateId || ''
+          }))
       }
     }
   } catch (err) {

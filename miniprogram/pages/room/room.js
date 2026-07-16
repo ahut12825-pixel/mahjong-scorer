@@ -21,24 +21,6 @@ const EMOJI_POOL = [
   { emoji: '🤑', bg: '#fff9c4' }
 ]
 
-/**
- * 根据 userId 哈希稳定分配 emoji（同一用户每次都是同一个）
- */
-function enrichMemberEmojis(members) {
-  if (!members || members.length === 0) return members
-  return members.map(m => {
-    if (m.avatarUrl) return m
-    // 用 userId 简单哈希取模
-    let hash = 0
-    const id = m.userId || ''
-    for (let i = 0; i < id.length; i++) {
-      hash = ((hash << 5) - hash + id.charCodeAt(i)) | 0
-    }
-    const pick = EMOJI_POOL[Math.abs(hash) % EMOJI_POOL.length]
-    return { ...m, _emoji: pick.emoji, _emojiBg: pick.bg }
-  })
-}
-
 // 番数计算器 - 底番选项（单选）
 const FAN_BASE_OPTIONS = [
   { key: 'pinghu', name: '平胡', fan: 0, multiplier: 1 },
@@ -104,13 +86,38 @@ Page({
     // 规则选择器
     showRulePicker: false,
     ruleCategories: BUILTIN_CATEGORIES,
-    expandedCategory: ''
+    expandedCategory: '',
+    // 首次进入引导
+    showProfileGuide: false,
+    guideNickname: '',
+    guideAvatarTemp: '',
+    guideAvatarPreview: '/images/default-avatar.jpg',
+    guideSaving: false
   },
 
   _roomWatcher: null,
   _logWatcher: null,
   _navTimers: [],
   _pollTimer: null,
+  _avatarRefreshTimer: null,
+  _profileGuideShown: false,
+  _avatarCache: null,     // { [userId]: resolvedUrl } 持久化头像缓存（base64/https）
+  _avatarCloudUrls: null, // { [userId]: cloudUrl } 记录生成缓存时的 cloud:// URL
+
+  // 根据 userId 哈希稳定分配 emoji（同一用户每次都是同一个）
+  enrichMemberEmojis(members) {
+    if (!members || members.length === 0) return members
+    return members.map(m => {
+      if (m.avatarUrl) return m
+      let hash = 0
+      const id = m.userId || ''
+      for (let i = 0; i < id.length; i++) {
+        hash = ((hash << 5) - hash + id.charCodeAt(i)) | 0
+      }
+      const pick = EMOJI_POOL[Math.abs(hash) % EMOJI_POOL.length]
+      return { ...m, _emoji: pick.emoji, _emojiBg: pick.bg }
+    })
+  },
 
   onLoad(options) {
     let { roomId, roomCode } = options
@@ -127,6 +134,37 @@ Page({
     const myOpenId = getApp().globalData.openid || ''
     const sysInfo = wx.getSystemInfoSync()
     this.setData({ roomId, roomCode, myOpenId, statusBarHeight: sysInfo.statusBarHeight || 20 })
+
+    // 扫码/分享卡片直接进入时 openid 可能尚未就绪，主动获取
+    if (!myOpenId) {
+      const app = getApp()
+      // 先注册回调，以防其他页面（如首页）后续触发 resolveOpenid
+      app.onOpenidReady(openid => {
+        if (this._unloaded) return
+        this.setData({ myOpenId: openid })
+        const roomData = this.data.roomData
+        if (roomData) {
+          this.setData({ isOwner: roomData.ownerId === openid })
+          this.setMyInfo(roomData.members || [])
+        }
+      })
+      // 同时主动调用 appInit 获取 openid，不依赖首页
+      cloud.appInit().then(res => {
+        if (this._unloaded) return
+        if (res.code === 0 && res.data && res.data._id) {
+          const openid = res.data._id
+          app.resolveOpenid(openid)
+          this.setData({ myOpenId: openid })
+          const roomData = this.data.roomData
+          if (roomData) {
+            this.setData({ isOwner: roomData.ownerId === openid })
+            this.setMyInfo(roomData.members || [])
+          }
+        }
+      }).catch(err => {
+        console.error('主动获取 openid 失败:', err)
+      })
+    }
 
     if (roomId) {
       this.initRoom(roomId)
@@ -187,40 +225,73 @@ Page({
     wx.reLaunch({ url: '/pages/index/index' })
   },
 
-  // 初始化房间（房主创建后进入）
-  initRoom(roomId) {
+  // 初始化房间（房主创建后进入 / 加入房间后进入 / 从首页重进）
+  // initialRoomData: 可选，joinByCode 已拿到房间数据时直接使用，省去重复读取
+  initRoom(roomId, initialRoomData) {
+    this._avatarCache = {}
+    this._avatarCloudUrls = {}
+    this._loadLocalAvatarCache()
     wx.showLoading({ title: '加载中...', mask: true })
     // 检查邀请卡片是否已关闭过（按房间记忆）
     const inviteClosed = wx.getStorageSync(`inviteCardClosed_${roomId}`)
     if (inviteClosed) {
       this.setData({ showInviteCard: false })
     }
-    // 先拉一次房间数据
-    db.collection('rooms').doc(roomId).get().then(res => {
+
+    if (initialRoomData) {
+      // 加入房间场景：joinRoom 云函数已返回完整房间数据，直接使用
       wx.hideLoading()
-      const room = res.data
-      this.setData({
-        roomData: room,
-        roomCode: room.roomCode,
-        members: enrichMemberEmojis(room.members || []),
-        loading: false,
-        isOwner: room.ownerId === this.data.myOpenId
+      this._applyRoomData(roomId, initialRoomData)
+    } else {
+      // 创建房间 / 从首页重进：客户端读取
+      db.collection('rooms').doc(roomId).get().then(res => {
+        wx.hideLoading()
+        const room = res.data
+        if (!room) {
+          wx.showToast({ title: '房间不存在', icon: 'none' })
+          const t = setTimeout(() => wx.navigateBack(), 1500)
+          this._navTimers.push(t)
+          return
+        }
+        this._applyRoomData(roomId, room)
+      }).catch(err => {
+        wx.hideLoading()
+        console.error('获取房间失败', err)
+        wx.showToast({ title: '房间不存在', icon: 'none' })
+        const t = setTimeout(() => wx.navigateBack(), 1500)
+        this._navTimers.push(t)
       })
-      this._checkIsSichuan()
-      this.setMyInfo(room.members)
-      this.startRoomWatch(roomId)
-      this.startLogWatch(roomId)
-      this.startPolling(roomId)
-      this.refreshAvatars()
-      // 初始化底部 Banner 广告
-      adUtil.initBannerAd(this, { bottom: 20 })
-    }).catch(err => {
-      wx.hideLoading()
-      console.error('获取房间失败', err)
-      wx.showToast({ title: '房间不存在', icon: 'none' })
-      const t = setTimeout(() => wx.navigateBack(), 1500)
-      this._navTimers.push(t)
+    }
+  },
+
+  // 应用房间数据并启动监听（initRoom 的公共逻辑）
+  _applyRoomData(roomId, room) {
+    this._roomClosedHandled = false
+    const members = room.members || []
+    // 预存 room.members 中的 cloud:// URL，确保 refreshAvatars 能找到 fileID
+    for (let i = 0; i < members.length; i++) {
+      const m = members[i]
+      if (m.avatarUrl && m.avatarUrl.startsWith('cloud://') && !this._avatarCloudUrls[m.userId]) {
+        this._avatarCloudUrls[m.userId] = m.avatarUrl
+      }
+    }
+    const mergeFn = this._mergeResolvedAvatars
+    const resolvedMembers = mergeFn ? mergeFn.call(this, members) : members
+    this.setData({
+      roomData: room,
+      roomCode: room.roomCode,
+      members: resolvedMembers,
+      loading: false,
+      isOwner: room.ownerId === this.data.myOpenId
     })
+    this._checkIsSichuan()
+    this.setMyInfo(members)
+    this.startRoomWatch(roomId)
+    this.startLogWatch(roomId)
+    this.startPolling(roomId)
+    this.refreshAvatars()
+    this.startAvatarRefresh()
+    adUtil.initBannerAd(this, { bottom: 20 })
   },
 
   // 通过 roomCode 加入房间
@@ -230,7 +301,10 @@ Page({
       if (res.code === 0) {
         const roomId = res.data.roomId
         this.setData({ roomId })
-        this.initRoom(roomId) // initRoom will show its own loading
+        // joinRoom 已返回完整房间数据，直接传给 initRoom 省去重复读取
+        const roomData = res.data.room || {}
+        if (!roomData._id) roomData._id = roomId
+        this.initRoom(roomId, roomData)
       } else {
         wx.hideLoading()
         wx.showToast({ title: res.message || '加入失败', icon: 'none' })
@@ -252,7 +326,86 @@ Page({
     const me = members.find(m => m.userId === myOpenId)
     if (me) {
       this.setData({ myInfo: me })
+      this._checkNeedProfileGuide()
     }
+  },
+
+  // 从 localStorage 加载头像缓存（进入房间时调用，避免首次渲染闪烁）
+  _loadLocalAvatarCache() {
+    try {
+      const info = wx.getStorageSync('avatar_cache_index') || []
+      info.forEach(entry => {
+        try {
+          const data = wx.getStorageSync('avatar_' + entry.userId)
+          if (data && data.cloudUrl && data.base64) {
+            this._avatarCache[entry.userId] = data.base64
+            this._avatarCloudUrls[entry.userId] = data.cloudUrl
+          }
+        } catch (e) {}
+      })
+      const count = Object.keys(this._avatarCache).length
+      if (count > 0) console.log('[avatar] 本地缓存命中:', count, '个头像')
+    } catch (e) {
+      console.warn('[avatar] 读取本地缓存失败:', e)
+    }
+  },
+
+  // 写入单个头像缓存到 localStorage
+  _saveLocalAvatarCache(userId, cloudUrl, base64) {
+    try {
+      wx.setStorageSync('avatar_' + userId, { cloudUrl, base64 })
+      // 更新索引
+      const index = wx.getStorageSync('avatar_cache_index') || []
+      if (!index.find(e => e.userId === userId)) {
+        index.push({ userId, ts: Date.now() })
+        // 超过 30 个时淘汰最旧的
+        if (index.length > 30) {
+          const removed = index.shift()
+          try { wx.removeStorageSync('avatar_' + removed.userId) } catch (e) {}
+        }
+        wx.setStorageSync('avatar_cache_index', index)
+      }
+    } catch (e) {
+      console.warn('[avatar] 写入本地缓存失败:', e)
+    }
+  },
+
+  // 合并成员列表：用持久化缓存保留已解析的头像 URL，避免 watcher/轮询用 cloud:// 覆盖
+  // 无缓存的 cloud:// URL 清空（防止 <image> 加载失败闪烁），由 emoji 占位
+  // 若 cloud:// URL 发生变化（用户更换了头像），失效旧缓存并标记需要重新拉取
+  _mergeResolvedAvatars(newMembers) {
+    const cache = this._avatarCache
+    const cloudUrls = this._avatarCloudUrls
+    let mapped
+    if (!cache) {
+      mapped = newMembers
+    } else {
+      mapped = newMembers.map(m => {
+        if (!m.avatarUrl || !m.avatarUrl.startsWith('cloud://')) return m
+        if (cloudUrls[m.userId] && cloudUrls[m.userId] !== m.avatarUrl) {
+          delete cache[m.userId]
+          this._avatarInvalidated = true
+        }
+        cloudUrls[m.userId] = m.avatarUrl
+        if (cache[m.userId]) {
+          return { ...m, avatarUrl: cache[m.userId] }
+        }
+        return { ...m, avatarUrl: '' }
+      })
+    }
+    // 内联 emoji 分配（避免跨方法调用被编译器优化）
+    for (let i = 0; i < mapped.length; i++) {
+      const m = mapped[i]
+      if (m.avatarUrl) continue
+      let hash = 0
+      const id = m.userId || ''
+      for (let j = 0; j < id.length; j++) {
+        hash = ((hash << 5) - hash + id.charCodeAt(j)) | 0
+      }
+      const pick = EMOJI_POOL[Math.abs(hash) % EMOJI_POOL.length]
+      mapped[i] = { ...m, _emoji: pick.emoji, _emojiBg: pick.bg }
+    }
+    return mapped
   },
 
   // 实时监听房间数据（使用 watcher 通用模块）
@@ -269,14 +422,39 @@ Page({
         if (snapshot.docs.length > 0) {
           const room = snapshot.docs[0]
           if (room) {
+            // 检测房间是否被归档（房主结束房间），通知所有成员
+            if (room.status === 'archived') {
+              if (this._roomClosedHandled) return
+              this._roomClosedHandled = true
+              this.closeWatchers()
+              wx.removeStorageSync('indexStatsCache')
+              wx.showModal({
+                title: '房间已结束',
+                content: '房主已结束当前房间，数据已保存至战绩历史',
+                showCancel: false,
+                confirmText: '返回首页',
+                success: () => {
+                  wx.navigateBack()
+                }
+              })
+              return
+            }
+            const newMembers = room.members || []
+            const oldCount = this.data.members.length
+            this._avatarInvalidated = false
+            const mergeFn1 = this._mergeResolvedAvatars
             this.setData({
               roomData: room,
-              members: enrichMemberEmojis(room.members || []),
+              members: mergeFn1 ? mergeFn1.call(this, newMembers) : newMembers,
               loading: false
             })
             this._checkIsSichuan()
             this.setMyInfo(room.members)
             this._refreshLogNicknames()
+            // 成员数量变化（新成员加入）或有成员更换了头像 → 刷新头像
+            if (newMembers.length !== oldCount || this._avatarInvalidated) {
+              this.refreshAvatars()
+            }
           }
         }
       }
@@ -313,6 +491,10 @@ Page({
       clearInterval(this._pollTimer)
       this._pollTimer = null
     }
+    if (this._avatarRefreshTimer) {
+      clearInterval(this._avatarRefreshTimer)
+      this._avatarRefreshTimer = null
+    }
     if (this._roomWatcher) {
       try { this._roomWatcher.close() } catch (e) {}
       this._roomWatcher = null
@@ -323,36 +505,91 @@ Page({
     }
   },
 
-  // 从 users 集合同步成员最新头像和昵称（修复通过分享卡片进入时头像未刷新）
+  // 从 users 集合同步成员最新头像和昵称 + 生成临时下载链接（绕过安全规则）
   async refreshAvatars() {
     const members = this.data.members
     if (!members || members.length === 0) return
 
     const userIds = members.map(m => m.userId)
+
+    // 从 _avatarCloudUrls 获取 cloud:// fileID（_mergeResolvedAvatars 可能已清空 members 中的 cloud:// URL）
+    const memberAvatarUrls = {}
+    const cloudUrls = this._avatarCloudUrls || {}
+    userIds.forEach(id => {
+      if (cloudUrls[id]) {
+        memberAvatarUrls[id] = cloudUrls[id]
+      }
+    })
+    // 补充：members 中仍有的 cloud:// URL
+    members.forEach(m => {
+      if (m.avatarUrl && m.avatarUrl.startsWith('cloud://')) {
+        memberAvatarUrls[m.userId] = m.avatarUrl
+      }
+    })
+
     try {
-      const res = await db.collection('users')
-        .where({ _id: db.command.in(userIds) })
-        .field({ _id: true, avatarUrl: true, nickname: true })
-        .get()
+      // 并行：查用户资料 + 获取头像临时链接
+      const [userRes, tempRes] = await Promise.all([
+        db.collection('users')
+          .where({ _id: db.command.in(userIds) })
+          .field({ _id: true, avatarUrl: true, nickname: true })
+          .get()
+          .catch(err => {
+            console.warn('[refreshAvatars] users 集合查询失败（可能受安全规则限制）:', err)
+            return { data: [] }
+          }),
+        cloud.getAvatarTempUrls(userIds, memberAvatarUrls).catch(err => {
+          console.warn('[refreshAvatars] getAvatarTempUrls 失败:', err)
+          return { code: -1, data: {}, error: err }
+        })
+      ])
+
+      console.log('[refreshAvatars] userRes.data:', userRes.data.map(u => ({ id: u._id, hasAvatar: !!u.avatarUrl })))
+      // 日志中截断 base64，只显示 URL 类型和长度
+      const tempLog = {}
+      if (tempRes && tempRes.data) {
+        Object.keys(tempRes.data).forEach(uid => {
+          const v = tempRes.data[uid]
+          tempLog[uid] = v ? (v.startsWith('data:') ? `base64(${v.length}chars)` : v.substring(0, 60)) : 'empty'
+        })
+      }
+      console.log('[refreshAvatars] tempRes summary:', JSON.stringify(tempLog))
+      console.log('[refreshAvatars] memberAvatarUrls passed:', JSON.stringify(memberAvatarUrls))
 
       const userMap = {}
-      res.data.forEach(u => { userMap[u._id] = u })
+      userRes.data.forEach(u => { userMap[u._id] = u })
+      const tempUrlMap = (tempRes && tempRes.code === 0 && tempRes.data) ? tempRes.data : {}
+      console.log('[refreshAvatars] tempUrlMap keys:', Object.keys(tempUrlMap))
 
       let changed = false
+      const cache = this._avatarCache || {}
+      const cloudUrls = this._avatarCloudUrls || {}
       const updatedMembers = members.map(m => {
         const latest = userMap[m.userId]
-        if (!latest) return m
-        const newAvatar = latest.avatarUrl || ''
-        const newNickname = latest.nickname || m.nickname
-        if (newAvatar !== m.avatarUrl || newNickname !== m.nickname) {
+        const newNickname = latest ? (latest.nickname || m.nickname) : m.nickname
+        // users 集合有数据则用最新的，否则保留 room.members 中已有的 fileID
+        const fileID = latest ? (latest.avatarUrl || '') : (m.avatarUrl || '')
+        // 优先使用临时下载链接（绕过安全规则），回退到 fileID
+        const displayUrl = tempUrlMap[m.userId] || fileID
+        console.log(`[refreshAvatars] ${m.nickname}: tempUrl=${!!tempUrlMap[m.userId]}, fileID=${!!fileID}, displayUrl=${displayUrl ? displayUrl.substring(0, 30) + '...' : 'empty'}`)
+        // 写入持久化缓存（非 cloud:// 的 URL 才缓存）
+        if (tempUrlMap[m.userId] && !tempUrlMap[m.userId].startsWith('cloud://')) {
+          cache[m.userId] = tempUrlMap[m.userId]
+          cloudUrls[m.userId] = memberAvatarUrls[m.userId] || fileID
+          this._saveLocalAvatarCache(m.userId, cloudUrls[m.userId], cache[m.userId])
+        }
+        if (displayUrl !== m.avatarUrl || newNickname !== m.nickname) {
           changed = true
-          return { ...m, avatarUrl: newAvatar, nickname: newNickname }
+          return { ...m, avatarUrl: displayUrl, nickname: newNickname }
         }
         return m
       })
+      this._avatarCache = cache
+      this._avatarCloudUrls = cloudUrls
 
       if (changed) {
-        this.setData({ members: enrichMemberEmojis(updatedMembers) })
+        const enrichFn = this.enrichMemberEmojis
+        this.setData({ members: enrichFn ? enrichFn.call(this, updatedMembers) : updatedMembers })
         this.setMyInfo(updatedMembers)
         this._refreshLogNicknames()
       }
@@ -369,6 +606,16 @@ Page({
     this._pollTimer = setInterval(() => {
       this.pollRoomData(roomId)
     }, 10000)
+  },
+
+  // 定时刷新头像临时链接（90分钟一次，防止2小时过期后头像无法显示）
+  startAvatarRefresh() {
+    if (this._avatarRefreshTimer) {
+      clearInterval(this._avatarRefreshTimer)
+    }
+    this._avatarRefreshTimer = setInterval(() => {
+      this.refreshAvatars()
+    }, 90 * 60 * 1000)
   },
 
   // 轮询拉取最新房间数据和计分日志
@@ -390,14 +637,16 @@ Page({
       if (room) {
         const newMembers = room.members || []
         const oldCount = this.data.members.length
+        this._avatarInvalidated = false
+        const mergeFn2 = this._mergeResolvedAvatars
         this.setData({
           roomData: room,
-          members: enrichMemberEmojis(newMembers)
+          members: mergeFn2 ? mergeFn2.call(this, newMembers) : newMembers
         })
         this._checkIsSichuan()
         this.setMyInfo(room.members)
-        // 仅在成员数量变化时兜底刷新头像（避免每 10 秒查一次 users 集合）
-        if (newMembers.length !== oldCount) {
+        // 成员数量变化或有成员更换头像 → 刷新头像
+        if (newMembers.length !== oldCount || this._avatarInvalidated) {
           this.refreshAvatars()
         }
       }
@@ -610,14 +859,32 @@ Page({
     }
   },
 
-  async onChooseAvatar(e) {
+  // 点击修改头像
+  onTapChooseAvatar() {
+    // 先关闭设置面板，避免与系统相册 UI 冲突
+    this.setData({ showSettings: false })
+    setTimeout(() => {
+      wx.chooseImage({
+        count: 1,
+        sizeType: ['compressed'],
+        sourceType: ['album', 'camera'],
+        success: (res) => {
+          const tempPath = res.tempFilePaths[0]
+          if (tempPath) {
+            this._uploadAvatar(tempPath)
+          }
+        },
+        fail: (err) => {
+          console.warn('选择图片取消或失败:', err)
+        }
+      })
+    }, 300)
+  },
+
+  // 上传头像通用方法
+  async _uploadAvatar(tempPath) {
     if (this._avatarUploading) return
     this._avatarUploading = true
-    const tempPath = e.detail.avatarUrl
-    if (!tempPath) {
-      this._avatarUploading = false
-      return
-    }
     try {
       wx.showLoading({ title: '上传头像...', mask: true })
       const app = getApp()
@@ -630,13 +897,13 @@ Page({
       wx.hideLoading()
       if (res.code === 0) {
         const newAvatar = (res.data && res.data.avatarUrl) || fileID
-        // 更新本地成员列表中的头像
         const members = this.data.members.map(m => {
           if (m.userId === this.data.myOpenId) return { ...m, avatarUrl: newAvatar }
           return m
         })
         const myInfo = { ...this.data.myInfo, avatarUrl: newAvatar }
-        this.setData({ members: enrichMemberEmojis(members), myInfo })
+        const enrichFn = this.enrichMemberEmojis
+        this.setData({ members: enrichFn ? enrichFn.call(this, members) : members, myInfo })
         app.globalData.userInfo.avatarUrl = newAvatar
         wx.showToast({ title: '头像已更新', icon: 'success' })
       } else {
@@ -649,6 +916,11 @@ Page({
     } finally {
       this._avatarUploading = false
     }
+  },
+
+  async onChooseAvatar(e) {
+    const tempPath = e.detail.avatarUrl
+    if (tempPath) this._uploadAvatar(tempPath)
   },
 
   onEditNickname() {
@@ -691,7 +963,8 @@ Page({
     })
     const myInfo = { ...this.data.myInfo, nickname }
 
-    this.setData({ members: enrichMemberEmojis(members), myInfo, editingNickname: false, showSettings: true, nicknameFocus: false })
+    const enrichFn1 = this.enrichMemberEmojis
+    this.setData({ members: enrichFn1 ? enrichFn1.call(this, members) : members, myInfo, editingNickname: false, showSettings: true, nicknameFocus: false })
     wx.showToast({ title: '昵称已修改', icon: 'success' })
 
     // 立即刷新流水记录中的昵称（本地先更新，不等云函数返回）
@@ -714,7 +987,8 @@ Page({
         return m
       })
       const myInfo = { ...this.data.myInfo, nickname: oldNickname }
-      this.setData({ members: enrichMemberEmojis(members), myInfo })
+      const enrichFn2 = this.enrichMemberEmojis
+      this.setData({ members: enrichFn2 ? enrichFn2.call(this, members) : members, myInfo })
     }
   },
 
@@ -808,9 +1082,11 @@ Page({
         if (res.confirm) {
           wx.showLoading({ title: '处理中...', mask: true })
           cloud.closeRoom(this.data.roomId).then(() => {
+            this._roomClosedHandled = true
             wx.hideLoading()
             wx.showToast({ title: '房间已结束', icon: 'success' })
             this.closeWatchers()
+            wx.removeStorageSync('indexStatsCache')
             const t = setTimeout(() => wx.navigateBack(), 1500)
             this._navTimers.push(t)
           }).catch(err => {
@@ -993,6 +1269,100 @@ Page({
     const formula = parts.join(' + ') + ` = ${totalFan}番`
 
     this.setData({ fanResult: { totalFan, multiplier, formula } })
+  },
+
+  // ===== 首次进入房间引导 =====
+  _checkNeedProfileGuide() {
+    if (this._profileGuideShown) return
+    const myInfo = this.data.myInfo
+    if (!myInfo) return
+    const nickname = (myInfo.nickname || '').trim()
+    if (nickname && nickname !== '微信用户') return
+    this._profileGuideShown = true
+    this.setData({
+      showProfileGuide: true,
+      guideNickname: nickname === '微信用户' ? '' : nickname,
+      guideAvatarPreview: myInfo.avatarUrl || '/images/default-avatar.jpg'
+    })
+  },
+
+  onGuideChooseAvatar(e) {
+    const tempPath = e.detail.avatarUrl
+    if (!tempPath) return
+    this.setData({
+      guideAvatarTemp: tempPath,
+      guideAvatarPreview: tempPath
+    })
+  },
+
+  onGuideNicknameInput(e) {
+    this.setData({ guideNickname: e.detail.value })
+  },
+
+  async onCompleteGuide() {
+    const nickname = (this.data.guideNickname || '').trim()
+    if (!nickname) {
+      wx.showToast({ title: '请输入昵称', icon: 'none' })
+      return
+    }
+    if (nickname === '微信用户') {
+      wx.showToast({ title: '请换一个昵称', icon: 'none' })
+      return
+    }
+
+    this.setData({ guideSaving: true })
+    try {
+      // 上传头像（如果有选择）
+      let avatarUrl = ''
+      if (this.data.guideAvatarTemp) {
+        const app = getApp()
+        const openid = app.globalData.openid || 'user'
+        const ext = this.data.guideAvatarTemp.split('.').pop() || 'png'
+        const cloudPath = `avatars/${openid}_${Date.now()}.${ext}`
+        const uploadRes = await wx.cloud.uploadFile({ cloudPath, filePath: this.data.guideAvatarTemp })
+        avatarUrl = uploadRes.fileID
+      }
+
+      // 更新个人资料
+      const updateData = { nickname }
+      if (avatarUrl) updateData.avatarUrl = avatarUrl
+      await cloud.updateProfile(updateData)
+
+      // 更新本地数据
+      const members = this.data.members.map(m => {
+        if (m.userId === this.data.myOpenId) {
+          return { ...m, nickname, avatarUrl: avatarUrl || m.avatarUrl }
+        }
+        return m
+      })
+      const myInfo = { ...this.data.myInfo, nickname, avatarUrl: avatarUrl || this.data.myInfo.avatarUrl }
+
+      const enrichFn3 = this.enrichMemberEmojis
+      this.setData({
+        members: enrichFn3 ? enrichFn3.call(this, members) : members,
+        myInfo,
+        showProfileGuide: false,
+        guideSaving: false
+      })
+      this._refreshLogNicknames()
+
+      // 同步 globalData
+      const app = getApp()
+      if (app.globalData.userInfo) {
+        app.globalData.userInfo.nickname = nickname
+        if (avatarUrl) app.globalData.userInfo.avatarUrl = avatarUrl
+      }
+
+      wx.showToast({ title: '设置成功', icon: 'success' })
+    } catch (err) {
+      console.error('保存个人资料失败:', err)
+      this.setData({ guideSaving: false })
+      wx.showToast({ title: '保存失败，请重试', icon: 'none' })
+    }
+  },
+
+  onSkipGuide() {
+    this.setData({ showProfileGuide: false })
   },
 
   // 分享
