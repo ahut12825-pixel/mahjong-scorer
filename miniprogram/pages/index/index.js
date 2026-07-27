@@ -38,7 +38,14 @@ Page({
     currentDate: '',
     greeting: '',
     statusBarHeight: 20,
-    version: ''
+    version: '',
+    // 天气信息
+    weatherTemp: '',
+    weatherDesc: '',
+    weatherEmoji: '',
+    weatherCity: '',
+    // 今日黄历
+    almanac: null
   },
 
   _timer: null,
@@ -55,6 +62,7 @@ Page({
     this.setData({ statusBarHeight: sysInfo.statusBarHeight || 20, version })
     this.updateTime()
     this.initUser()
+    this.loadWeather()
     // 冷启动展示开屏广告（插屏实现，仅首次展示一次）
     adUtil.showSplashAd()
   },
@@ -64,6 +72,7 @@ Page({
     this.updateTime()
     this.startClock()
     await this.loadStats()
+    this.loadWeather()
     // loadStats 已包含活跃房间数据，无需再调 loadActiveRooms
   },
 
@@ -119,8 +128,83 @@ Page({
     this.setData({
       currentTime: `${hours}:${minutes}`,
       currentDate: dateStr,
-      greeting: greeting
+      greeting: greeting,
+      almanac: this._generateDailyAlmanac(now)
     })
+  },
+
+  // 根据日期生成每日黄历（天干地支 + 方位 + 运势 + 宜忌 + 幸运数字/颜色）
+  _generateDailyAlmanac(date) {
+    const y = date.getFullYear()
+    const m = date.getMonth() + 1
+    const d = date.getDate()
+    // 用日期做种子，同一天结果固定
+    const seed = y * 10000 + m * 100 + d
+    let s = seed
+    const rand = () => {
+      s = (s * 9301 + 49297) % 233280
+      return s / 233280
+    }
+    const pick = (arr) => arr[Math.floor(rand() * arr.length)]
+    const pickN = (arr, n) => {
+      const copy = [...arr]
+      const result = []
+      for (let i = 0; i < n && copy.length; i++) {
+        const idx = Math.floor(rand() * copy.length)
+        result.push(copy.splice(idx, 1)[0])
+      }
+      return result
+    }
+
+    // 天干地支
+    const tianGan = ['甲','乙','丙','丁','戊','己','庚','辛','壬','癸']
+    const diZhi = ['子','丑','寅','卯','辰','巳','午','未','申','酉','戌','亥']
+    const ganIdx = (y - 4) % 10
+    const zhiIdx = (y - 4) % 12
+    const ganZhi = tianGan[ganIdx] + diZhi[zhiIdx] + '日'
+
+    // 方位
+    const directions = ['东','南','西','北']
+    const dirEmojis = { '东': '🀀', '南': '🀅', '西': '🀆', '北': '🀄' }
+    const direction = pick(directions)
+
+    // 运势等级（偏正面，适合娱乐场景）
+    const fortunes = ['大吉','吉','小吉','中吉','吉','小吉','吉','平']
+    const fortuneEmojis = { '大吉': '🔥', '中吉': '✨', '吉': '☘️', '小吉': '🌱', '平': '😌' }
+    const fortune = pick(fortunes)
+
+    // 宜
+    const yiPool = [
+      '打牌','自摸','清一色','杠上花','海底捞月','抢杠胡',
+      '大三元','十三幺','对对胡','七小对','碰碰胡','门清自摸',
+      '聚友','开局','连胜','翻盘','手气旺','旺财','纳福','会友'
+    ]
+    const yi = pickN(yiPool, 3)
+
+    // 忌
+    const jiPool = [
+      '冲动','急躁','贪多','分心','迟到','犹豫','孤注一掷','心浮气躁','大意轻敌'
+    ]
+    const ji = pickN(jiPool, 2)
+
+    // 幸运数字
+    const luckyNumber = Math.floor(rand() * 9) + 1
+
+    // 幸运颜色
+    const colors = ['红','金','绿','蓝','紫','橙','黄']
+    const luckyColor = pick(colors)
+
+    return {
+      ganZhi,
+      direction,
+      dirEmoji: dirEmojis[direction],
+      fortune,
+      fortuneEmoji: fortuneEmojis[fortune],
+      yi,
+      ji,
+      luckyNumber,
+      luckyColor
+    }
   },
 
   // 初始化用户（合并登录+统计，一次调用完成）
@@ -795,6 +879,134 @@ Page({
     if (hadPending) {
       wx.showToast({ title: '需要先设置昵称才能开始游戏', icon: 'none', duration: 2500 })
     }
+  },
+
+  // ===== 天气信息（Open-Meteo 免费 API） =====
+
+  // 加载天气数据（30分钟缓存）
+  async loadWeather() {
+    const cache = wx.getStorageSync('weatherCache')
+    if (cache && cache.ts && Date.now() - cache.ts < 30 * 60 * 1000) {
+      console.log('[weather] 命中缓存:', cache)
+      this.setData({
+        weatherTemp: cache.temp,
+        weatherDesc: cache.desc,
+        weatherEmoji: cache.emoji,
+        weatherCity: cache.city || ''
+      })
+      return
+    }
+
+    console.log('[weather] 开始获取定位...')
+    wx.getLocation({
+      type: 'gcj02',
+      success: (locRes) => {
+        const { latitude, longitude } = locRes
+        console.log('[weather] 定位成功:', latitude, longitude)
+
+        // 并行请求：天气 + 逆地理编码（BigDataCloud 免费无需Key）
+        const weatherPromise = new Promise((resolve) => {
+          wx.request({
+            url: 'https://api.open-meteo.com/v1/forecast',
+            data: {
+              latitude, longitude,
+              current: 'temperature_2m,weather_code,apparent_temperature',
+              timezone: 'Asia/Shanghai'
+            },
+            success: (res) => {
+              console.log('[weather] 天气响应:', res.statusCode, res.data && res.data.current)
+              if (res.statusCode === 200 && res.data && res.data.current) {
+                resolve(res.data.current)
+              } else {
+                resolve(null)
+              }
+            },
+            fail: (err) => {
+              console.warn('[weather] 天气请求失败:', err)
+              resolve(null)
+            }
+          })
+        })
+
+        const geoPromise = new Promise((resolve) => {
+          wx.request({
+            url: 'https://api.bigdatacloud.net/data/reverse-geocode-client',
+            data: { latitude, longitude, localityLanguage: 'zh' },
+            success: (res) => {
+              console.log('[weather] 地理编码响应:', res.statusCode, res.data && res.data.city)
+              if (res.statusCode === 200 && res.data && res.data.city) {
+                resolve(res.data.city.replace(/[市县区]$/, '') || '')
+              } else {
+                resolve('')
+              }
+            },
+            fail: (err) => {
+              console.warn('[weather] 地理编码失败:', err)
+              resolve('')
+            }
+          })
+        })
+
+        Promise.all([weatherPromise, geoPromise]).then(([cur, city]) => {
+          if (cur) {
+            const mapped = this._mapWeatherCode(cur.weather_code)
+            const weatherData = {
+              temp: Math.round(cur.temperature_2m),
+              desc: mapped.desc,
+              emoji: mapped.emoji,
+              city: city || '',
+              ts: Date.now()
+            }
+            console.log('[weather] 最终数据:', weatherData)
+            wx.setStorageSync('weatherCache', weatherData)
+            this.setData({
+              weatherTemp: weatherData.temp,
+              weatherDesc: weatherData.desc,
+              weatherEmoji: weatherData.emoji,
+              weatherCity: weatherData.city
+            })
+          } else {
+            console.warn('[weather] 天气数据为空')
+            this.setData({ weatherDesc: '获取失败' })
+          }
+        })
+      },
+      fail: (err) => {
+        console.warn('[weather] 定位失败:', err.errMsg)
+        // 用户拒绝定位，不弹窗
+      }
+    })
+  },
+
+  // WMO 天气代码 → emoji + 中文描述
+  _mapWeatherCode(code) {
+    const map = {
+      0: { emoji: '☀️', desc: '晴' },
+      1: { emoji: '🌤', desc: '晴' },
+      2: { emoji: '⛅', desc: '多云' },
+      3: { emoji: '☁️', desc: '阴' },
+      45: { emoji: '🌫', desc: '雾' },
+      48: { emoji: '🌫', desc: '冻雾' },
+      51: { emoji: '🌦', desc: '小毛毛雨' },
+      53: { emoji: '🌦', desc: '毛毛雨' },
+      55: { emoji: '🌦', desc: '毛毛雨' },
+      61: { emoji: '🌧', desc: '小雨' },
+      63: { emoji: '🌧', desc: '中雨' },
+      65: { emoji: '🌧', desc: '大雨' },
+      71: { emoji: '🌨', desc: '小雪' },
+      73: { emoji: '🌨', desc: '中雪' },
+      75: { emoji: '🌨', desc: '大雪' },
+      77: { emoji: '🌨', desc: '雪粒' },
+      80: { emoji: '🌦', desc: '阵雨' },
+      81: { emoji: '🌧', desc: '阵雨' },
+      82: { emoji: '⛈', desc: '暴雨' },
+      85: { emoji: '🌨', desc: '小阵雪' },
+      86: { emoji: '🌨', desc: '大阵雪' },
+      95: { emoji: '⛈', desc: '雷阵雨' },
+      96: { emoji: '⛈', desc: '雷阵雨伴冰雹' },
+      99: { emoji: '⛈', desc: '雷暴伴冰雹' }
+    }
+    return map[code] || { emoji: '🌡', desc: '未知' }
   },
 
   // 微信原生分享

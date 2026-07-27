@@ -19,17 +19,37 @@
       <text class="time-clock">{{currentTime}}</text>
     </view>
 
-    <!-- 日期和问候 -->
+    <!-- 日期和问候（合并一行） -->
     <view class="date-greeting">
-      <text class="date-text">{{currentDate}}</text>
-      <text class="greeting-text">{{greeting}}</text>
+      <text class="date-greeting-text">{{currentDate}} · {{greeting}}</text>
     </view>
 
-    <!-- 品牌标识 -->
+    <!-- 品牌标识（图标+名称横向） -->
     <view class="brand-area">
       <image class="brand-badge-img" src="/images/app-icon.jpg" mode="aspectFit" />
       <text class="brand-name">胡了没</text>
-      <text class="brand-desc">亲朋好友面对面打牌的计分工具</text>
+    </view>
+
+    <!-- 天气信息 -->
+    <view class="weather-row" wx:if="{{weatherDesc}}">
+      <text class="weather-city" wx:if="{{weatherCity}}">{{weatherCity}}</text>
+      <text class="weather-sep" wx:if="{{weatherCity && weatherTemp !== ''}}">·</text>
+      <text class="weather-emoji">{{weatherEmoji}}</text>
+      <text class="weather-temp" wx:if="{{weatherTemp !== ''}}">{{weatherTemp}}°C</text>
+      <text class="weather-desc">{{weatherDesc}}</text>
+    </view>
+
+    <!-- 今日黄历 -->
+    <view class="almanac-row" wx:if="{{almanac}}">
+      <text class="almanac-item">宜坐{{almanac.direction}}方</text>
+      <text class="almanac-sep">·</text>
+      <text class="almanac-fortune">{{almanac.fortune}}</text>
+      <text class="almanac-sep">·</text>
+      <text class="almanac-yi">宜{{almanac.yi[0]}}、{{almanac.yi[1]}}</text>
+      <text class="almanac-sep">·</text>
+      <text class="almanac-item">幸运数字{{almanac.luckyNumber}}</text>
+      <text class="almanac-sep">·</text>
+      <text class="almanac-item">{{almanac.luckyColor}}色</text>
     </view>
   </view>
 
